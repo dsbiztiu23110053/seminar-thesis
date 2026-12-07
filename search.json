@@ -122,61 +122,61 @@
   {
     "objectID": "03_分析手法.html",
     "href": "03_分析手法.html",
-    "title": "3  データ",
+    "title": "3  分析手法",
     "section": "",
     "text": "4 1.データの読み込みと結合\nコード\ndata_dir &lt;- \"C:/Users/js201/seminar-thesis/soccer\"\ncsv_files &lt;- list.files(path = data_dir, pattern = \"^SAMPLE_.*\\\\.csv$\", full.names = TRUE)\n\nraw_df &lt;- csv_files %&gt;% \n  set_names(basename(.)) %&gt;% \n  map_dfr(~ read_csv(.x, show_col_types = FALSE), .id = \"source_file\") %&gt;% \n  mutate(\n    league = str_extract(source_file, \"(?&lt;=SAMPLE_).*(?=_100_ROWS)\")\n  ) %&gt;% \n  clean_names()",
     "crumbs": [
-      "<span class='chapter-number'>3</span>  <span class='chapter-title'>データ</span>"
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>分析手法</span>"
     ]
   },
   {
     "objectID": "03_分析手法.html#ボール支配率の分布ヒストグラム",
     "href": "03_分析手法.html#ボール支配率の分布ヒストグラム",
-    "title": "3  データ",
+    "title": "3  分析手法",
     "section": "6.1 ボール支配率の分布（ヒストグラム）",
     "text": "6.1 ボール支配率の分布（ヒストグラム）\n\n\nコード\n# ボール支配率の分布（ヒストグラム）\nggplot(team_matches, aes(x = possession)) +\n  geom_histogram(binwidth = 5, fill = \"#4E79A7\", color = \"white\") +\n  labs(\n    title = \"ボール支配率の分布（全800チーム試合）\",\n    x = \"ボール支配率 (%)\",\n    y = \"チーム試合数\"\n  ) +\n  theme_minimal(base_size = 13)\n\n\n\n\n\n\n\n\n\n全800チーム試合におけるボール支配率（possession）の分布をヒストグラムで確認したところ、50%を中心として左右対称の正規分布に近い形状を描いていることが確認された。\n具体的には、支配率40%〜60%の区間（1ビン幅5%で40%・45%・50%・55%・60%付近）に大半の試合が集中しており、極端に支配率が高い（75%以上）または低い（25%以下）ワンサイドゲームは全体のごく一部に限られている。\n1試合の支配率は対戦する2チームで100%を分け合う構造にあるため、データ全体が特定の極端な試合に偏ることなくバランスよく分布していることがわかる。",
     "crumbs": [
-      "<span class='chapter-number'>3</span>  <span class='chapter-title'>データ</span>"
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>分析手法</span>"
     ]
   },
   {
     "objectID": "03_分析手法.html#リーグ別の単純集計表",
     "href": "03_分析手法.html#リーグ別の単純集計表",
-    "title": "3  データ",
+    "title": "3  分析手法",
     "section": "6.2 リーグ別の単純集計表",
     "text": "6.2 リーグ別の単純集計表\n\n\nコード\n# リーグ別の単純集計表\nleague_summary &lt;- team_matches %&gt;% \n  group_by(league) %&gt;% \n  summarise(\n    チーム試合数 = n(),\n    勝利数 = sum(is_win == 1),\n    `勝率 (%)` = round(mean(is_win == 1) * 100, 1),\n    平均支配率 = round(mean(possession), 2),\n    平均ゴール期待率 = round(mean(xg), 2),\n    平均枠内シュート率 = round(mean(shot_target_rate), 2),\n    平均クリア数 = round(mean(clearances), 2)\n  )\n\nknitr::kable(league_summary, caption = \"欧州4大リーグ別の単純集計表\")\n\n\n\n欧州4大リーグ別の単純集計表\n\n\n\n\n\n\n\n\n\n\n\n\nleague\nチーム試合数\n勝利数\n勝率 (%)\n平均支配率\n平均ゴール期待率\n平均枠内シュート率\n平均クリア数\n\n\n\n\nLaLiga\n200\n78\n39.0\n50.01\n1.38\n0.35\n21.62\n\n\nLigue1\n200\n78\n39.0\n50.00\n1.32\n0.32\n24.16\n\n\nPremierLeague\n200\n76\n38.0\n50.01\n1.23\n0.31\n27.88\n\n\nSerieA\n200\n83\n41.5\n50.00\n1.30\n0.32\n23.10\n\n\n\n\n\n欧州4大リーグ（各リーグ100試合・計200チーム試合）ごとの平均値を比較したところ、1試合をホーム・アウェイの双方から集計しているため平均支配率はいずれのリーグも50.0%となる一方、攻撃・守備の指標にはリーグごとの特徴が表れた。\n\nLaLiga（ラ・リーガ）： 平均ゴール期待率が 1.38、平均枠内シュート率が 0.35 と4リーグ中で最も高く、平均クリア数は 21.6回 と最も少ない。ペナルティエリア内での決定機創出とシュート精度が高く、自陣でボールを跳ね返す展開が相対的に少ない技術・ポゼッション志向の傾向がうかがえる。\nLigue1（リーグアン）： 勝率39.0%、平均ゴール期待率 1.32、平均クリア数 24.2回と、全体平均に近い標準的な数値を示している。\nPremierLeague（プレミアリーグ）： 平均クリア数が 27.9回 と4リーグ中で突出して多い一方、平均ゴール期待率は 1.23、平均枠内シュート率は 0.31 と最も低い水準にある。激しい攻守の切り替えの中でゴール前の守備対応（クリア）が多く発生し、質の高い決定機を作る難易度が高いリーグ特性が示されている。\nSerieA（セリエA）： 勝利数が83勝（勝率 41.5%、引き分けが他リーグより少ない）と最も高く、平均ゴール期待率（1.30）や平均クリア数（23.1回）はいずれも4リーグの中間的な水準に位置している。\n\n※なお、ここでの集計はリーグ全体の単純平均による記述的な比較であり、対戦カード間の戦力差などを統制した因果効果を示すものではない。",
     "crumbs": [
-      "<span class='chapter-number'>3</span>  <span class='chapter-title'>データ</span>"
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>分析手法</span>"
     ]
   },
   {
     "objectID": "03_分析手法.html#グラフ①ボール支配率と勝率の非線形関係",
     "href": "03_分析手法.html#グラフ①ボール支配率と勝率の非線形関係",
-    "title": "3  データ",
+    "title": "3  分析手法",
     "section": "6.3 グラフ①：ボール支配率と勝率の非線形関係",
     "text": "6.3 グラフ①：ボール支配率と勝率の非線形関係\n\n\nコード\n# グラフ①：ボール支配率と勝率の非線形関係\np1 &lt;- ggplot(team_matches, aes(x = possession, y = is_win)) +\n  geom_smooth(method = \"loess\", color = \"#1b9e77\", fill = \"#1b9e77\", alpha = 0.2) +\n  geom_hline(yintercept = mean(team_matches$is_win), linetype = \"dashed\", color = \"gray40\") +\n  scale_y_continuous(labels = scales::percent_format()) +\n  labs(\n    title = \"ボール支配率と勝率の関係（欧州4大リーグ・計800チーム試合）\",\n    subtitle = \"点線は全体の平均勝率（約37.5%）\",\n    x = \"ボール支配率 (%)\",\n    y = \"勝率\"\n  ) +\n  theme_minimal(base_size = 13)\n\nprint(p1)\n\n\n\n\n\n\n\n\n\n\n単純に”支配率が上がるほど勝率が直線的に上がる”わけではなく、支配率42%〜60%の区間では勝率が約40%前後で完全に横ばい（むしろ58%付近に向かって微減）している。\n支配率が60%を超えたあたりから急激に勝率が跳ね上がる（70%超で勝率60〜80%台）構造になっており、中途半端にボールを持つだけでは勝率が上がらないことがわかる。",
     "crumbs": [
-      "<span class='chapter-number'>3</span>  <span class='chapter-title'>データ</span>"
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>分析手法</span>"
     ]
   },
   {
     "objectID": "03_分析手法.html#グラフ②ボール支配率とゴール期待値xgの関係",
     "href": "03_分析手法.html#グラフ②ボール支配率とゴール期待値xgの関係",
-    "title": "3  データ",
+    "title": "3  分析手法",
     "section": "6.4 グラフ②：「ボール支配率とゴール期待値（xG）の関係",
     "text": "6.4 グラフ②：「ボール支配率とゴール期待値（xG）の関係\n\n\nコード\n# グラフ②：「ボール支配率とゴール期待値（xG）の関係\np2 &lt;- team_matches %&gt;% \n  filter(result != \"Draw\") %&gt;% \n  ggplot(aes(x = possession, y = xg, color = result)) +\n  geom_point(alpha = 0.35, size = 2) +\n  geom_smooth(method = \"lm\", se = FALSE, linewidth = 1.2) +\n  scale_color_manual(values = c(\"Win\" = \"#0072B2\", \"Loss\" = \"#D55E00\"), labels = c(\"勝利 (Win)\", \"敗北 (Loss)\")) +\n  labs(\n    title = \"ボール支配率とゴール期待値（xG）の関係（勝敗別）\",\n    subtitle = \"同じ支配率でも、勝利チームと敗北チームでxG（決定機の質）に明確な差があるか\",\n    x = \"ボール支配率 (%)\",\n    y = \"ゴール期待値 (xG)\",\n    color = \"試合結果\"\n  ) +\n  theme_minimal(base_size = 13)\n\nprint(p2)\n\n\n\n\n\n\n\n\n\n\n同じ支配率（たとえば60%）であっても、勝利チーム（青線）のゴール期待率平均は約2.0であるのに対し、敗北チーム（オレンジ線）のゴール期待率平均は約1.1と、約2倍の開きがある。\n特に右下の領域（支配率65%〜78%なのにゴール期待率が1.5未満のオレンジ色の点）は、「ボールは支配しているが、相手の守備ブロックを崩せず決定機を作れていない（＝持たされている）試合」の典型例になっている。",
     "crumbs": [
-      "<span class='chapter-number'>3</span>  <span class='chapter-title'>データ</span>"
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>分析手法</span>"
     ]
   },
   {
     "objectID": "03_分析手法.html#高ポゼッション基準の感度分析50-55-60",
     "href": "03_分析手法.html#高ポゼッション基準の感度分析50-55-60",
-    "title": "3  データ",
+    "title": "3  分析手法",
     "section": "6.5 高ポゼッション基準の感度分析（50% / 55% / 60%）",
     "text": "6.5 高ポゼッション基準の感度分析（50% / 55% / 60%）\n\n\nコード\n#高ポゼッション基準の感度分析（50% / 55% / 60%）\nwin_loss_data &lt;- team_matches %&gt;% filter(result != \"Draw\")\n\nsensitivity_poss &lt;- map_dfr(c(50, 55, 60), function(cutoff) {\n  sub_df &lt;- win_loss_data %&gt;% filter(possession &gt;= cutoff)\n  tibble(\n    支配率基準_以上 = paste0(cutoff, \"%以上\"),\n    該当試合数 = nrow(sub_df),\n    全体比_percent = round(nrow(sub_df) / nrow(win_loss_data) * 100, 1),\n    勝利数 = sum(sub_df$result == \"Win\"),\n    敗北数 = sum(sub_df$result == \"Loss\"),\n    勝率_percent = round(mean(sub_df$result == \"Win\") * 100, 1)\n  )\n})\n\n\nknitr::kable(sensitivity_poss, caption = \"高ポゼッション基準の感度分析（50% / 55% / 60%）\")\n\n\n\n高ポゼッション基準の感度分析（50% / 55% / 60%）\n\n\n\n\n\n\n\n\n\n\n支配率基準_以上\n該当試合数\n全体比_percent\n勝利数\n敗北数\n勝率_percent\n\n\n\n\n50%以上\n324\n51.4\n177\n147\n54.6\n\n\n55%以上\n226\n35.9\n134\n92\n59.3\n\n\n60%以上\n140\n22.2\n89\n51\n63.6\n\n\n\n\n\n引き分けを除いた勝敗確定試合（全630チーム試合）を対象に、「高いボール支配率（高ポゼッション）」の判定基準を 50%以上・55%以上・60%以上 に変化させて該当試合数と勝率を比較する感度分析を行った。\n\n50%以上基準： 該当 324試合（全体の51.4%）、うち177勝147敗で勝率は 54.6%\n55%以上基準： 該当 226試合（全体の35.9%）、うち134勝92敗で勝率は 59.3%\n60%以上基準： 該当 140試合（全体の22.2%）、うち89勝51敗で勝率は 63.6%\n\n基準を50%から55%、60%へと厳しくするにつれて対象試合数は減少する一方、勝率は54.6% → 59.3% → 63.6%へと段階的に上昇した。\nしかし同時に、支配率60%以上という明確な主導権を握った試合であっても、依然として36.4%（140試合中51試合）は敗北していることが数値で確認された。\nよって、本研究の決定木分析では、十分なサンプルサイズ（226試合）を確保しつつ、単なる互角（50%前後）を除外できる 「支配率55%以上（勝率59.3%・敗北率40.7%）」 を高ポゼッション試合の基準として採用する。",
     "crumbs": [
-      "<span class='chapter-number'>3</span>  <span class='chapter-title'>データ</span>"
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>分析手法</span>"
     ]
   },
   {
