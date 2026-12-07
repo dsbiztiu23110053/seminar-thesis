@@ -3,165 +3,512 @@ execute:
   echo: true
   warning: false
   message: false
+editor: 
+  markdown: 
+    wrap: 72
 ---
 
 # 結果と考察
 
-## 分析対象と4状態の構成
+〇モデル比較（ベースライン vs 非線形モデル）：
+ロジスティック回帰（直線的な関係のみを仮定）と Random
+Forest（ランダムフォレスト）
+を同じデータ分割・交差検証（CV）で学習し、予測精度（ROC-AUC・正解率）を比較する。
 
-本研究では、まずプレイ回数と課金額の両方が低いユーザーを二値指標で捉え、属性との関係を調べた。そのうえで、二つの指標の組み合わせを4状態に分け、ユーザー構成を詳しく見た。二値指標の分析では年齢・プレイ回数・課金額がそろう2,835人を用い、プレイ回数の第1四分位境界は8回、課金額の境界は約6.01、両方が境界以下のユーザーは216人（7.62%）だった。
+〇特徴量重要度（VIP）の可視化： 「支配率（possession）」は他の指標（xg
+や shots_target、clearances
+など）と比べて、勝敗予測にどれくらい重要なのかをランキング化する。
 
-属性を含むロジスティック回帰では、国・端末・ジャンルの欠損を含む行を除いた2,667人が対象となり、二値指標の該当者は204人だった。これは、分析に必要な変数が揃う対象者が分析段階ごとに異なるためである。
+〇「支配率60%以上なのに負ける試合」の決定木ルール抽出：
+支配率が高い試合（例：55%以上）に絞って決定木（Decision
+Tree）を描画し、「どういう条件が揃うと勝ち、どういう条件だと負けるのか」の分岐ルールを視覚的に取り出す。
 
-4状態分析では年齢を必須にせず、プレイ回数と課金額が揃う2,888人を対象にした。境界はプレイ回数8回、課金額約5.99であった。対象者と境界が二値指標の分析と異なるため、該当者数にも差が出る。4状態の構成は次の通りである。
+〇統計的検証（ロジスティック回帰のオッズ比・p値の出力）：
+「xGや枠内シュート率を一定に保ったとき、ボール支配率（possession）そのものに統計的な有意差（勝率を上げる効果）はあるのか？」を厳密に検定します（多重共線性を防ぐため、重複する変数を整理したモデルで検証する）。
 
-| 状態 | 人数 | 割合 |
-|:--|--:|--:|
-| 低プレイのみ | 693人 | 24.00% |
-| 低課金のみ | 505人 | 17.49% |
-| 低プレイ・低課金の両方 | 217人 | 7.51% |
-| どちらも低くない | 1,473人 | 51.04% |
-| 合計 | 2,888人 | 100.00% |
+〇リーグ別の構造比較（プレミア・ラ・リーガ・セリエA・リーグアン）：
+「リーグの戦術文化によって、支配率と勝率・xGの関係に違いはあるのか？」を4リーグ並べて比較・可視化する。
 
-以下のコードは、提出時に使うCSVから4状態の境界と件数を再計算する。
+## 分析対象とデータ分割の構成
 
-```{r}
-csv_path <- "C:/Users/js201/OneDrive/ドキュメント/2026春/ゼミ2/データセット/mobile_game_inapp_purchases.csv"
-d <- read.csv(csv_path, check.names = FALSE, stringsAsFactors = FALSE,
-              na.strings = c("", "NA"))
-d$SessionCount <- suppressWarnings(as.numeric(d$SessionCount))
-d$InAppPurchaseAmount <- suppressWarnings(as.numeric(d$InAppPurchaseAmount))
-d$Age <- suppressWarnings(as.numeric(d$Age))
-d$GameGenre <- trimws(as.character(d$GameGenre))
-d$GameGenre[d$GameGenre == ""] <- NA_character_
-d <- d[complete.cases(d[c("SessionCount", "InAppPurchaseAmount")]), ]
+本研究では、欧州4大リーグ（LaLiga、Ligue1、PremierLeague、SerieA）の計400試合をチーム単位に整形した800チーム試合のうち、勝敗を明確に分類するため引き分け（170チーム試合）を除いた
+**630チーム試合**（勝利315試合・敗北315試合）を分析対象とした。
 
-cs <- unname(quantile(d$SessionCount, .25, type = 7))
-ca <- unname(quantile(d$InAppPurchaseAmount, .25, type = 7))
-d$low_play <- d$SessionCount <= cs
-d$low_spend <- d$InAppPurchaseAmount <= ca
-d$state <- with(d, ifelse(
-  low_play & low_spend, "低プレイ・低課金の両方",
-  ifelse(low_play, "低プレイのみ",
-         ifelse(low_spend, "低課金のみ", "どちらも低くない"))
-))
-d$state <- factor(
-  d$state,
-  levels = c("低プレイのみ", "低課金のみ",
-             "低プレイ・低課金の両方", "どちらも低くない")
-)
+機械学習による勝敗予測モデルの構築では、全630チーム試合を層化抽出により
+**訓練データ（75%：472試合）** と **テストデータ（25%：158試合）**
+に分割し、未知データに対する予測精度（正解率およびROC-AUC）を評価した。
 
-cat("4状態分析の対象 N =", nrow(d), "\n")
-cat("プレイ回数の境界 =", cs, "\n")
-cat("課金額の境界 =", ca, "\n")
-counts <- table(d$state)
-data.frame(
-  状態 = names(counts),
-  人数 = as.integer(counts),
-  割合_percent = round(100 * prop.table(counts), 2)
-)
-```
-プレイ回数と課金額の両方が得られた2,888人を対象に、それぞれの第1四分位数を基準として利用者を4状態に分類した。
-プレイ回数の境界は8回、課金額の境界は5.9875であった。
-「低プレイのみ」は693人（24.00%）、「低課金のみ」は505人（17.49%）、「低プレイ・低課金の両方」は217人（7.51%）、「どちらも低くない」は1,473人（51.00%）であった。
+また、統計的な効果量を検証するロジスティック回帰（オッズ比・p値）では全630チーム試合を用い、高ポゼッション試合の分岐ルールを抽出する決定木分析では、そのうち
+**ボール支配率55%以上の226チーム試合**（勝利134試合・敗北92試合）を対象とした。
 
+| 分析段階 | 対象データ | サンプル数 | 内訳・備考 |
+|:-----------------|:-----------------|-----------------:|:-----------------|
+| 探索的データ解析（EDA） | 全チーム試合 | 800試合 | 勝利315・引分170・敗北315 |
+| 機械学習・オッズ比分析 | 勝敗確定試合（引分除外） | 630試合 | 訓練472試合（75%）／テスト158試合（25%） |
+| 高ポゼッション決定木 | 支配率55%以上の勝敗確定試合 | 226試合 | 勝利134試合（59.3%）／敗北92試合（40.7%） |
 
-## ジャンル別の状態構成
+以下のコードは、データの読み込み・整形から機械学習モデル（ロジスティック回帰およびランダムフォレスト）の学習・評価を実行する。
+
+訓練データ（75%）で2つのモデルを学習させ、テストデータ（25%）を予測させて精度を比較している。\
+
+**【評価指標について】**
+
+- **accuracy（正解率）：** 勝ち・負けを正しく予測できた試合の割合。
+
+- **roc_auc（AUC）：**
+  モデルの判別能力を表す指標（0.5で当てずっぽう、1.0で完璧）。
+
+**【2つのモデルの定義】**
+
+- **ロジスティック回帰：**
+  指標と勝敗の単純な比例関係を捉える基本モデル（比較の基準）。
+
+- **ランダムフォレスト：**
+  500本の決定木を組み合わせ、「支配率が高くてもゴール期待値が低いと負ける」といった複雑な条件の組み合わせまで捉えられるモデル。
 
 ```{r}
-#| fig-width: 10
-#| fig-height: 9
+library(tidyverse)
+library(janitor)
+library(tidymodels)
+library(rpart.plot)
 
-genre_state <- table(d$GameGenre, d$state, useNA = "no")
-genre_prop <- prop.table(genre_state, margin = 1)
+data_dir <- "C:/Users/js201/seminar-thesis/soccer"
+csv_files <- list.files(path = data_dir, pattern = "^SAMPLE_.*\\.csv$", full.names = TRUE)
 
-par(mar = c(8, 11, 4, 2), xpd = NA)
+raw_df <- csv_files %>% 
+  set_names(basename(.)) %>% 
+  map_dfr(~ read_csv(.x, show_col_types = FALSE), .id = "source_file") %>% 
+  mutate(
+    league = str_extract(source_file, "(?<=SAMPLE_).*(?=_100_ROWS)")
+  ) %>% 
+  clean_names()
 
-barplot(
-  t(genre_prop),
-  names.arg = colnames(t(genre_prop)),
-  horiz = TRUE,
-  las = 1,
-  axes = FALSE,
-  xlim = c(0, 1),
-  cex.names = 0.8,
-  col = c("#4E79A7", "#F28E2B", "#E15759", "#59A14F"),
-  xlab = "ジャンル内の割合",
-  main = "ゲームジャンル別・ユーザー状態の構成"
-)
-
-axis(1, at = seq(0, 1, 0.2), labels = sprintf("%.1f", seq(0, 1, 0.2)))
-
-legend(
-  "bottom",
-  inset = c(0, -0.48),
-  xpd = NA,
-  ncol = 2,
-  bty = "n",
-  fill = c("#4E79A7", "#F28E2B", "#E15759", "#59A14F"),
-  legend = levels(d$state),
-  cex = 0.8
-)
-
-par(xpd = FALSE)
-```
-
-二値指標を用いてジャンル別割合を記述すると、ジャンルごとに割合の違いが見られた。ただし、年齢・国・端末を調整したロジスティック回帰では、ジャンル全体の尤度比検定は有意ではなかった（p = .534）。そのため、棒グラフ上の差だけから、ジャンルによる明確な違いがあるとは結論できない。
-続いて、利用者を4状態に分類し、ジャンルごとの構成を比較した。シミュレーションによるカイ二乗検定の結果、ジャンルと4状態の間に統計的に有意な関連は確認されなかった（χ² = 42.478、p = .4556）。以上から、今回の分析では、ジャンルによるユーザー状態の明確な違いは確認できなかった。
-
-各ゲームジャンルの利用者を、低プレイのみ、低課金のみ、低プレイ・低課金の両方、どちらも低くない、の4状態に分類し、ジャンルごとの割合を比較した。
-「低プレイ・低課金の両方」の割合は、Sportsで最も高く10.0%、次いでSandboxが9.7%、MMORPGが9.6%であった。一方、Cardでは4.1%、MOBAとPuzzleでは4.6%であった。ただし、ジャンルとユーザー状態の関連を検定した結果、統計的に有意な関連は確認されなかった（χ² = 42.478、p = 0.4556）。
-したがって、ジャンルによって状態の割合に差があるように見えるものの、今回の分析から、ゲームジャンルとユーザー状態に明確な関連があるとはいえない。
-
-
-
-ジャンルと4状態の検定は、期待度数が小さいカテゴリの影響を考慮し、モンテカルロ法でp値を求めた。
-```{r}
-set.seed(20261013)
-chisq.test(genre_state, simulate.p.value = TRUE, B = 10000)
-```
-
-シミュレーションによるカイ二乗検定の結果、ジャンルとユーザー状態の間に統計的に有意な関連は確認されなかった（χ² = 42.478、p = .4556）。したがって、今回の分析では、ゲームジャンルによるユーザー状態の明確な違いは確認できなかった。
-
-## 4状態別の年齢分布
-
-```{r}
-age_data <- d[!is.na(d$Age), ]
-aggregate(Age ~ state, data = age_data, FUN = median)
-kruskal.test(Age ~ state, data = age_data)
-```
-
-年齢が得られた利用者を対象に、4状態間で年齢分布を比較した。各状態の年齢中央値は、「低プレイのみ」が32歳、「低課金のみ」が34歳、「低プレイ・低課金の両方」が34歳、「どちらも低くない」が33歳であった。
-Kruskal–Wallis検定の結果、4状態間に統計的に有意な差は確認されなかった（χ²(3) = 1.9374、p = .5855）。したがって、今回の分析では、ユーザー状態によって年齢分布が明確に異なるとはいえない。
-
-## 閾値の感度分析
-低プレイ・低課金の判定基準を下位20%、25%、30%に変えて、両方に該当する利用者の人数と割合を比較した。
-
-```{r}
-sensitivity <- do.call(rbind, lapply(c(.20, .25, .30), function(p) {
-  cs <- unname(quantile(d$SessionCount, p, type = 7))
-  ca <- unname(quantile(d$InAppPurchaseAmount, p, type = 7))
-  both <- d$SessionCount <= cs & d$InAppPurchaseAmount <= ca
-  data.frame(
-    分位点_percent = 100 * p,
-    プレイ境界 = cs,
-    課金境界 = ca,
-    両方低い人数 = sum(both),
-    両方低い割合_percent = 100 * mean(both)
+team_matches <- raw_df %>% 
+  mutate(match_id = row_number()) %>% 
+  transmute(
+    match_id, league, venue = "Home",
+    team = home_team, opp_team = away_team,
+    goals = home_goals, opp_goals = away_goals,
+    possession = parse_number(home_possession),
+    accuracy = home_accuracy, passes_completed = home_passes_completed,
+    shots = home_shots, shots_target = home_shots_target,
+    xg = home_xg, crosses = home_crosses, touches = home_touches,
+    tackles = home_tackles, interceptions = home_interceptions,
+    clearances = home_clearances, lballs = home_lballs
+  ) %>% 
+  bind_rows(
+    raw_df %>% 
+      mutate(match_id = row_number()) %>% 
+      transmute(
+        match_id, league, venue = "Away",
+        team = away_team, opp_team = home_team,
+        goals = away_goals, opp_goals = home_goals,
+        possession = parse_number(away_possession),
+        accuracy = away_accuracy, passes_completed = away_passes_completed,
+        shots = away_shots, shots_target = away_shots_target,
+        xg = away_xg, crosses = away_crosses, touches = away_touches,
+        tackles = away_tackles, interceptions = away_interceptions,
+        clearances = away_clearances, lballs = away_lballs
+      )
+  ) %>% 
+  mutate(
+    result = case_when(
+      goals > opp_goals ~ "Win",
+      goals == opp_goals ~ "Draw",
+      goals < opp_goals ~ "Loss"
+    ) %>% factor(levels = c("Win", "Draw", "Loss")),
+    is_win = if_else(goals > opp_goals, 1, 0),
+    shot_target_rate = if_else(shots > 0, shots_target / shots, 0),
+    xg_per_shot = if_else(shots > 0, xg / shots, 0)
   )
-}))
-sensitivity
+
+model_df <- team_matches %>% 
+  filter(result != "Draw") %>% 
+  mutate(
+    outcome = factor(if_else(result == "Win", "Win", "Loss"), levels = c("Win", "Loss")),
+    venue = factor(venue),
+    league = factor(league)
+  ) %>% 
+  select(
+    outcome, league, venue,
+    possession, accuracy, passes_completed,
+    shots, shots_target, shot_target_rate,
+    xg, xg_per_shot,
+    crosses, touches, tackles, interceptions, clearances, lballs
+  ) %>% 
+  drop_na()
+
+set.seed(2026)
+data_split <- initial_split(model_df, prop = 0.75, strata = outcome)
+train_data <- training(data_split)
+test_data  <- testing(data_split)
+
+rec <- recipe(outcome ~ ., data = train_data) %>% 
+  step_dummy(all_nominal_predictors()) %>% 
+  step_zv(all_predictors()) %>% 
+  step_normalize(all_numeric_predictors())
+
+log_spec <- logistic_reg() %>% set_engine("glm") %>% set_mode("classification")
+rf_spec  <- rand_forest(trees = 500, min_n = 5) %>% 
+  set_engine("ranger", importance = "impurity") %>% 
+  set_mode("classification")
+
+log_fit <- workflow() %>% add_recipe(rec) %>% add_model(log_spec) %>% fit(train_data)
+rf_fit  <- workflow() %>% add_recipe(rec) %>% add_model(rf_spec)  %>% fit(train_data)
+
+eval_models <- bind_rows(
+  predict(log_fit, test_data, type = "prob") %>% 
+    bind_cols(predict(log_fit, test_data), test_data) %>% 
+    metrics(truth = outcome, estimate = .pred_class, .pred_Win) %>% 
+    mutate(model = "Logistic Regression"),
+  predict(rf_fit, test_data, type = "prob") %>% 
+    bind_cols(predict(rf_fit, test_data), test_data) %>% 
+    metrics(truth = outcome, estimate = .pred_class, .pred_Win) %>% 
+    mutate(model = "Random Forest")
+)
+
+eval_models %>% filter(.metric %in% c("accuracy", "roc_auc"))
 ```
 
-判定基準を下位20%から30%へ広げると、低プレイ・低課金の両方に該当する利用者は112人（3.88%）から276人（9.56%）へ増加した。このことから、該当者数と割合は判定基準の設定によって変化する。
-したがって、下位25%を用いた場合の7.51%は、その基準に基づく結果として解釈する必要がある。
+テストデータ（158試合）における予測精度を評価した結果、\
+ロジスティック回帰は正解率 80.4%・ROC-AUC 0.862、\
+ランダムフォレストは正解率 76.6%・ROC-AUC 0.860 を記録した。
 
-//「このデータには低プレイ・低課金の人が必ず7.51%いる」と決まっているわけではありません。**「プレイ回数と課金額の下位25%を低いと定義した場合、両方に該当する人は7.51%だった」**という意味です。論文では、どの基準を使った割合なのかを明記すれば、結果を正確に伝えられます。
+両モデルともにROC-AUCが0.86を上回っており、得点そのものを用いずとも、試合中のパフォーマンス指標のみで勝敗の約8割を高い精度で判別できることが確認された。
+
+## 勝敗予測における特徴量重要度
+
+ランダムフォレストが勝敗を予測する際、「どの指標を最も重視して判断したか（重要度ランキング）」を棒グラフにする。
+
+```{r}
+rf_engine <- extract_fit_engine(rf_fit)
+
+imp_df <- tibble(
+  variable = names(rf_engine$variable.importance),
+  importance = as.numeric(rf_engine$variable.importance)
+) %>% 
+  arrange(desc(importance)) %>% 
+  slice_head(n = 12) %>% 
+  mutate(
+    variable_jp = recode(
+      variable,
+      "xg" = "ゴール期待値",
+      "xg_per_shot" = "1シュートあたりのゴール期待値",
+      "shots_target" = "枠内シュート数",
+      "shot_target_rate" = "枠内シュート率",
+      "clearances" = "クリア数",
+      "shots" = "総シュート数",
+      "passes_completed" = "パス成功本数",
+      "accuracy" = "パス成功率",
+      "touches" = "ボールタッチ総数",
+      "possession" = "ボール支配率",
+      "crosses" = "クロス数",
+      "lballs" = "ロングボール本数",
+      "tackles" = "タックル数",
+      "interceptions" = "インターセプト数",
+      "venue_Home" = "ホーム開催"
+    )
+  )
+
+p_vip <- ggplot(imp_df, aes(x = reorder(variable_jp, importance), y = importance)) +
+  geom_col(fill = "#0072B2") +
+  coord_flip() +
+  labs(
+    title = "試合勝敗予測における特徴量重要度（Random Forest）",
+    subtitle = "ボール支配率の重要度は何位に位置するか？",
+    x = "指標",
+    y = "重要度（Gini Impurity）"
+  ) +
+  theme_minimal(base_size = 13)
+
+print(p_vip)
+
+```
+
+勝敗予測において最も重要な指標トップ5が、\
+①ゴール期待値\
+②1シュートあたりの決定機度\
+③枠内シュート数\
+④枠内シュート率\
+⑤クリア数\
+となった。
+
+一方、本研究の主題である ボール支配率の重要度は第10位
+にとどまり、パス成功本数（7位）やパス成功率（8位）よりも下位に位置した。\
+この結果から、ボールを長く保持すること自体は勝敗を直接決める主要因ではなく、決定機の質（ゴール期待値）と守備の堅さ（クリア数）が勝敗を決定づけていることがわかった。
+
+## ロジスティック回帰による統計的効果の検証
+
+他の条件を一定に保ったときの各指標の独立した効果を検証するため、多重共線性を考慮して変数を整理したロジスティック回帰モデルを構築し、オッズ比と95%信頼区間、p値を算出した。
+
+```{r}
+# ※多重共線性（似た変数の重複）を避けるため、代表的な独立指標に絞って回帰分析を行う
+stat_df <- model_df %>% 
+  select(
+    outcome, league, venue,
+    possession, accuracy, xg, shot_target_rate,
+    crosses, tackles, interceptions, clearances, lballs
+  ) %>% 
+  # 目的変数を Win = 1, Loss = 0 の数値に変換
+  mutate(win_num = if_else(outcome == "Win", 1, 0))
+
+# ロジスティック回帰モデルの構築（標準化なし・元の単位のまま解釈しやすくする）
+glm_stat <- glm(
+  win_num ~ possession + xg + shot_target_rate + accuracy + 
+            clearances + tackles + interceptions + lballs + crosses + venue + league,
+  data = stat_df,
+  family = binomial(link = "logit")
+)
+
+# オッズ比（Odds Ratio）と95%信頼区間、p値の一覧表を作成（変数名を日本語化）
+odds_table <- tidy(glm_stat, conf.int = TRUE, exponentiate = TRUE) %>% 
+  filter(term != "(Intercept)") %>% 
+  mutate(
+    変数 = recode(
+      term,
+      "xg" = "ゴール期待値",
+      "clearances" = "クリア数",
+      "shot_target_rate" = "枠内シュート率",
+      "possession" = "ボール支配率",
+      "crosses" = "クロス数",
+      "venueHome" = "ホーム開催（基準: アウェイ）",
+      "accuracy" = "パス成功率",
+      "tackles" = "タックル数",
+      "interceptions" = "インターセプト数",
+      "lballs" = "ロングボール本数",
+      "leagueSerieA" = "リーグ: セリエA（基準: ラ・リーガ）",
+      "leaguePremierLeague" = "リーグ: プレミアリーグ（基準: ラ・リーガ）",
+      "leagueLigue1" = "リーグ: リーグアン（基準: ラ・リーガ）"
+    )
+  ) %>% 
+  select(
+    変数,
+    オッズ比 = estimate,
+    `95%信頼区間(下限)` = conf.low,
+    `95%信頼区間(上限)` = conf.high,
+    p値 = p.value
+  ) %>% 
+  mutate(
+    有意判定 = case_when(
+      p値 < 0.001 ~ "*** (0.1%水準で有意)",
+      p値 < 0.01  ~ "** (1%水準で有意)",
+      p値 < 0.05  ~ "* (5%水準で有意)",
+      TRUE        ~ "有意差なし"
+    )
+  ) %>% 
+  arrange(p値)
+
+knitr::kable(odds_table, digits = 3, caption = "ロジスティック回帰による統計的効果の検証")
+```
+
+オッズ比（Odds Ratio）とは、\
+「他のすべての変数を同じ条件に固定したまま、その変数が1単位増えたときに『勝利するオッズ（見込み）』が何倍になるか」\
+を表す指標です。\
+- オッズ比 \> 1.0（かつ p値 \< 0.05）：統計的に有意に勝率を高める要因\
+- オッズ比 \< 1.0（かつ p値 \< 0.05）：統計的に有意に勝率を下げる要因
+
+１．「ボール支配率」は統計的に有意だが、影響度は限定的\
+- **数値**: オッズ比 = 1.08（p =
+$3.41 \times 10^{-6}$、0.1%水準で有意）\
+- **意味**:
+他の条件（ゴール期待値やクリア数など）が全く同じであれば、ボール支配率が1%増えるごとに勝利のオッズは1.08倍（約8%増）になる。\
+-
+**定木・重要度との統合**：ロジスティック回帰では「支配率が高いほど勝率にプラスに働く」と出たが、先ほどのランダムフォレストの特徴量重要度では10位にとどまり、決定木では「支配率55%以上でもゴール期待値が1.7未満なら勝率36%に急落する」ことが示された。\
+つまり、「支配率自体は試合のコントロール力を提供するが、それ単独では勝利を決定づける力が弱く、ゴール期待値や枠内シュートといったものが伴って初めて勝率に転換される」と結論づけられます。
+
+２．「クロス本数」は有意なマイナス要因（オッズ比 0.910）\
+- **数値**: オッズ比 = 0.910（p =
+$1.26 \times 10^{-6}$、0.1%水準で有意）\
+- **意味**:
+他の条件（ゴール期待値やクリア数など）が同じ場合、クロスを1本多く上げるごとに勝利オッズが約9%減少（負ける確率が上昇）する。
+
+- **考察：なぜクロスが多いと負けるのか？**\
+  サッカーの戦術上、「中央を固められて攻めあぐねているチーム（＝負けている・支配率は高いが崩せないチーム）」ほど、サイドから単純なクロスを放り込む回数が増えるため。\
+  先ほどの決定木で出た「ロングボール（lballs\>=89）が増えると勝率12%に暴落する」という結果と完全に一致しており、「ボールを支配しながら敗北する試合の典型的な行動パターン（＝中央を崩せずクロスやロングボールに頼る焦りの攻撃）」を数値で裏付けている。
+
+**３．勝敗を直接決める「3大要素」の強さ**\
+①ゴール期待値： オッズ比 6.65（p = $6.97 \times 10^{-22}$）\
+——xGが1.0増えるだけで勝利オッズが約6.6倍に跳ね上がる、圧倒的な最重要変数。
+
+②枠内シュート率：オッズ比39.0（p=$3.00\times10^{-6}$）\
+——0〜1の割合指標のため数値が大きく出ているが（枠内率が10%＝0.1上がるとオッズ約1.44倍）、シュートを枠に飛ばす精度が極めて重要。
+
+③クリア数： オッズ比 1.10（p = $8.99 \times 10^{-10}$）\
+——
+自陣ゴール前の危険を確実に跳ね返す守備の堅さが、支配率以上に勝敗に直結している（＝低い支配率でもクリアを積み重ねてカウンターで勝つチームの強さ）。
+
+**４．「ホームアドバンテージ（venueHome）」の定量化と「リーグ間の普遍性」**
+
+**ホームの優位性**：ホームアドバンテージ のオッズ比は 1.98（p =
+0.0038）であり、試合内容のスタッツ（支配率やゴール期待値など）が全く同じであっても、ホームチームはアウェイチームに比べて約2倍勝ちやすいことが統計的に証明された。\
+**リーグ差は有意差なし**：ラ・リーガを基準とした場合、プレミアリーグ（p=0.852）、セリエA（p=0.288）、リーグアン（p=0.955）のいずれも有意差がなかった。\
+つまり、「支配率だけでは勝てず、ゴール期待値と守備の堅さが勝敗を分ける」という構造は、欧州4大リーグすべてに共通する普遍的な法則と言える。
+
+## 高ポゼッション試合における勝敗の分岐ルール（決定木分析）
+
+ボール支配率が高いにもかかわらず敗北する試合のメカニズムを解明するため、支配率55%以上の226試合を対象に決定木（CART）による分岐ルールを抽出した。\
+「ボールを支配している（支配率55%以上）試合」だけを取り出し、「支配しているのに勝つ試合と負ける試合はどこで分かれるのか？」をツリー図（フローチャート）として可視化している。
+
+```{r}
+high_poss_df <- model_df %>% filter(possession >= 55)
+tree_fit <- rpart::rpart(outcome ~ ., data = high_poss_df, method = "class", control = rpart::rpart.control(maxdepth = 3))
+
+rpart.plot(
+  tree_fit,
+  type = 4, extra = 104,
+  main = "ボール支配率55%以上の試合における勝敗の分岐ルール",
+  box.palette = "BuOr"
+)
+```
+
+☆グラフの見方☆\
+各枠の中身と色は、上から順に以下の内容を表している。
+
+- 1段目(Win/Loss)：そのグループで多数派となる予測された試合結果(勝が多ければ青系、負けが多ければオレンジ系に色分けされる)
+
+- 2段目(%)：そのグループ内での勝率(左)と敗率(右)(例：.59 .41 =
+  勝率59%、敗率41%)
+
+- 3段目(%)：分析対象全体(支配率55%以上の226試合)に占めるそのグループの割合
+
+- 枝分かれのルール：条件を満たす(YESの)場合は左へ、満たさない(NOの)場合は右へ進む
+
+一番上の箱（全体100%）を見ると、支配率55%以上の試合全体の勝率は
+59%（負けは41%）。\
+ここから条件によって大きく2つに分かれる。
+
+**【左ルート】**ゴール期待値(xg) \>=
+1.7（決定機をしっかり作れた試合：全体の47%）\
+この条件を満たすだけで、勝率は 86% まで跳ね上がる。\
+さらに ボールタッチ総数(touches) \>=
+673（相手陣内含めボールに多く触り、主導権を握り続けた試合：全体の35%）に進むと、勝率は実に
+94% に達する。
+
+**【右ルート】**ゴール期待値(xg) \<
+1.7（支配率は55%以上あるのに、決定機が作れなかった試合：全体の53%）\
+支配率が高くてもゴール期待値が1.7未満に終わると、勝率は 36%
+に急落し、64%の確率で敗北する。\
+さらにその先で枠内シュート率(shot_target_rate) \<
+0.37（シュートの37%も枠に飛ばない：全体の35%） かつ
+パス成功本数(passes_completed) \<
+572のルート（一番右下・全体の30%）に入ると、勝率はわずか
+15%（85%が敗北） になる。
+
+また、真ん中やや右の分岐（枠内シュート数(shot_target_rate) \>= 0.37 だが
+ロングボール本数(lballs) \>= 89→ロングボールが89本以上）に進むと、勝率
+12%（88%が敗北）になっている。\
+これは「本来ポゼッションしたいのに攻めあぐねて、焦ってロングボールを蹴り始めたチームはほぼ負ける」という戦術的な現象を捉えている。
+
+## 欧州4大リーグ別の戦術特性比較
+
+```{r}
+ggplot(team_matches, aes(x = possession, y = is_win, color = league)) +
+  geom_smooth(method = "loess", se = FALSE, linewidth = 1.3) +
+  geom_hline(yintercept = mean(team_matches$is_win), linetype = "dashed", color = "gray40") +
+  facet_wrap(~ league, ncol = 2) +
+  scale_y_continuous(labels = scales::percent_format(), limits = c(0, 1)) +
+  scale_color_brewer(palette = "Set1") +
+  labs(
+    title = "欧州4大リーグ別：ボール支配率と勝率の比較",
+    subtitle = "リーグごとの戦術特性により支配率の効き方に違いはあるか",
+    x = "ボール支配率 (%)",
+    y = "勝率"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(legend.position = "none")
+```
+
+☆
+グレーの点線は、欧州4大リーグ全体（全800チーム試合）の平均勝率（約39.4%）を表す基準線\
+---全800チーム試合のうち、勝利が315試合、引き分けが170試合、敗北が315試合あるため、\
+全体の平均勝率は $315 \div 800 = 0.39375$**（約39.4%）**となる。
+
+- LaLiga（ラ・リーガ・赤）＆ Ligue1（リーグアン・青）：\
+  50〜60%の停滞区間\
+  両リーグとも支配率45%〜60%の間は勝率が横ばい〜微減し、65%を超えて初めて勝率が急上昇する（特にLaLigaは70%超で勝率80〜95%に達し、圧倒的なポゼッション強者が勝ち切る構造）。
+
+- Premier League（プレミアリーグ・緑）：\
+  支配率45%付近で勝率が約42%に達した後、支配率58%付近に向かって勝率が約30%まで明確に低下している。高速カウンターが主流のプレミアでは、中途半端にボールを持つ（50〜60%握る）チームが最もカウンターの餌食になりやすい。
+
+- SerieA（セリエA・紫）：\
+  右肩上がり（直線的関係）\
+  他3リーグのような”50〜60%の落ち込み”が見られず、支配率45%〜55%で一度水平になった後、55%以降も素直に右肩上がりで勝率が伸びている。\
+  戦術的規律・守備ブロックの構築が重視されるセリエAでは、ボールを保持して試合をコントロールすることが着実に勝率へ結びつきやすい傾向がある。
+
+```{r}
+league_imp <- model_df %>% 
+  group_by(league) %>% 
+  nest() %>% 
+  mutate(
+    rf_model = map(data, ~ ranger::ranger(outcome ~ ., data = .x, num.trees = 500, importance = "impurity")),
+    imp_tbl = map(rf_model, ~ tibble(
+      variable = names(.x$variable.importance),
+      importance = as.numeric(.x$variable.importance)
+    ) %>% mutate(rel_imp = importance / sum(importance) * 100))
+  ) %>% 
+  select(league, imp_tbl) %>% 
+  unnest(imp_tbl) %>% 
+  filter(variable %in% c("xg", "xg_per_shot", "shots_target", "clearances", "possession", "accuracy", "lballs")) %>% 
+  mutate(
+    variable_jp = recode(
+      variable,
+      "xg" = "ゴール期待値",
+      "xg_per_shot" = "1シュートあたりのゴール期待値",
+      "shots_target" = "枠内シュート数",
+      "clearances" = "クリア数",
+      "possession" = "ボール支配率",
+      "accuracy" = "パス成功率",
+      "lballs" = "ロングボール本数"
+    )
+  )
+
+ggplot(league_imp, aes(x = reorder(variable_jp, rel_imp), y = rel_imp, fill = league)) +
+  geom_col(position = "dodge") +
+  coord_flip() +
+  scale_fill_brewer(palette = "Set1") +
+  labs(
+    title = "リーグ別の勝敗予測重要度比較（相対重要度 %）",
+    subtitle = "主要7指標の重要度比較（LaLiga / Ligue1 / PremierLeague / SerieA）",
+    x = "指標",
+    y = "相対重要度 (%)",
+    fill = "リーグ"
+  ) +
+  theme_minimal(base_size = 13)
+```
+
+1.  全リーグ共通の最優先指標は「決定機の質（ゴール期待値と1シュートあたりのゴール期待値）」\
+    4リーグすべてにおいて、「ゴール期待値：約11%〜14.7%」と「1シュートあたりのゴール期待値：約9.1%〜14.2%」が上位を占めている。\
+    特にラ・リーガ(赤)ではゴール期待値(約14.7%)と1シュートあたりのゴール期待値(約14.2%)が4リーグ中で最も高く、質の高い決定機を作り出せるかどうかが勝敗に直結する傾向が強く表れている。
+
+2.  セリエA（紫）だけ”ボール支配率”の重要度が突出して高い\
+    ラ・リーガ（赤）・リーグアン（青）・プレミアリーグ（緑）の3リーグでは、ボール支配率の相対重要度が
+    4.3%〜5.2% 程度と低い水準にとどまっている。\
+    一方、セリエA（紫）だけは
+    ボール支配率が約9.0%と他リーグの約2倍近く高く、さらにパス成功率も約6.4%で4リーグ中トップとなっている。\
+    戦術的な主導権（ボール保持と正確なパス回し）が勝敗を分ける度合いが他リーグより大きいことがわかる。
+
+3.  プレミアリーグは「枠内シュート数」と「クリア数」の比重が高い\
+    プレミアリーグ（緑） では、枠内シュート数（約9.9%）と
+    クリア数（約9.7%）がともに約10%近くに達しており、4リーグ中で最も高い数値を示している。\
+    高速な攻守の切り替えの中で「ゴール前でのシュートの打ち合い（枠内シュート）」と「自陣ゴール前で危険を跳ね返す守備（クリア）」が勝敗を強く左右するリーグ特性が表れている。
+
+4.  リーグアンは「1シュートあたりのゴール期待値」と
+    「ロングボール」が相対的に高め\
+    リーグアン（青）
+    では、1シュートあたりのゴール期待値（約11.5%）がラ・リーガに次いで2番目に高く、またロングボール本数(約6.1%)が4リーグ中で最も高い位置にある。\
+    少ない手数やロングボールから1本あたりの決定機度を活かして勝ち切る展開が重要度に影響している。
 
 ## 考察
 
-本研究では、利用者を「低プレイのみ」「低課金のみ」「両方」「どちらも低くない」の4状態に分類した。「低プレイのみ」は693人（24.00%）、「低課金のみ」は505人（17.49%）、「両方」は217人（7.51%）であり、プレイ回数の少なさと課金額の少なさは一部重なるものの、同じ利用者層とは限らないことが示された。
+本研究では、欧州4大リーグの計400試合（800チーム試合）を対象に、ボール支配率と勝敗の関係を可視化・機械学習・統計モデリングの多角的な手法で検証した。
 
-ロジスティック回帰分析では、年齢・国・端末・ジャンルとの明確な関連は確認されなかった。4状態についても、ジャンルとの関連（χ² = 42.478、p = .4556）や年齢分布の差（χ²(3) = 1.9374、p = .5855）は確認されなかった。ただし、これは関連が存在しないことの証明ではない。
+その結果、ボール支配率と勝率は単純な比例関係になく、40%〜60%の区間では勝率が停滞する非線形構造を持つことが明らかになった。\
+機械学習モデル（ROC-AUC
+0.86）の重要度分析およびロジスティック回帰のオッズ比検定から、勝敗を直接決定づけているのはボール支配率（重要度10位、オッズ比1.08）ではなく、ゴール期待値（xg：重要度1位、オッズ比6.65）や枠内シュート率、クリア数（オッズ比1.10）であることが示された。
 
-感度分析では、両方に該当する割合は判定基準によって3.88～9.56%に変化した。また、本データには実際の離脱やサービス終了の記録がないため、低プレイ・低課金状態をサービス終了リスクとして解釈することはできない。今後は、観測期間が明確な利用ログや離脱記録を用いて、利用者の行動状態と継続・離脱との関係を検討する必要がある。
+さらに決定木分析により、支配率55%以上の試合であっても
+ゴール期待値が1.7未満に抑え込まれると勝率は36%へ急落し、攻撃の行き詰まりに伴うクロスの増加（オッズ比0.91）やロングボールの多用（89本以上で勝率12%）が敗北を招く具体的なメカニズムが解明された。
+
+ただし、本分析で用いたデータセットは各リーグ100試合のサンプル版であり、シーズンを通じた全試合データではない点に留意する必要がある。\
+また、試合終了時点の集計値のみを扱っているため、「先制点を奪ったチームが意図的にボールを相手に渡して守備を固めた結果、敗戦側の支配率が高くなった」といった試合展開の時間的因果関係（スコア効果）までは分離できていない。\
+今後は、時間帯別のスコア推移やトラッキングデータを取り入れることで、主導権を握るポゼッションと受動的なポゼッションを厳密に区別した検証が求められる。

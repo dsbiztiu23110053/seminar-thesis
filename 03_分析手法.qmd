@@ -1,376 +1,279 @@
----
-execute:
-  echo: true
-  warning: false
-  message: false
----
-
-# 分析手法
-
-## 分析方針
-
-分析は、プレイ回数と課金額を組み合わせた二値指標から始め、属性・ジャンルとの関係を調べた後、両指標の組み合わせを4状態に分けて内訳を検討する流れで進める。(1)指標の定義、(2)主要変数の分布確認、(3)ジャンル別集計、(4)属性を調整したロジスティック回帰を行い、続いて(5)4状態のジャンル比較、(6)年齢差の補助分析、(7)閾値の感度分析を行う。
-
-研究題目に含まれる「過疎」「サービス終了リスク」の問題意識に対し、このCSVにはゲームごとの利用者数の推移、実際の離脱記録、サービス終了実績は含まれない。したがって、統計分析では「低プレイ・低課金の代理指標」または「低プレイ・低課金状態」と表記し、ゲームの過疎やサービス終了を直接測定したものとは解釈しない。また `SessionCount` の観測期間はCSVの項目から確認できないため、「週あたりのプレイ回数」とは呼ばない。
-
-## CSV読込
-
-分析に用いる列を読み込み、文字列の空欄を欠損値に統一して、数値列を数値型に変換する。分析ごとに必要な変数が異なるため、対象者数は各分析で明示する。
+基礎分析
 
 ```{r}
-csv_path <- "C:/Users/js201/OneDrive/ドキュメント/2026春/ゼミ2/データセット/mobile_game_inapp_purchases.csv"
-raw_data <- read.csv(
-  csv_path,
-  check.names = FALSE,
-  stringsAsFactors = FALSE,
-  na.strings = c("", "NA")
-)
-
-required <- c("Age", "Country", "Device", "GameGenre",
-              "SessionCount", "InAppPurchaseAmount")
-missing_columns <- setdiff(required, names(raw_data))
-if (length(missing_columns) > 0) {
-  stop("CSVに必要な列がありません: ", paste(missing_columns, collapse = ", "))
-}
-
-clean_text <- function(x) {
-  x <- trimws(as.character(x))
-  x[x == ""] <- NA_character_
-  x
-}
-
-d <- raw_data
-categorical_columns <- c("Country", "Device", "GameGenre")
-for (v in categorical_columns) d[[v]] <- clean_text(d[[v]])
-numeric_columns <- c("Age", "SessionCount", "InAppPurchaseAmount")
-for (v in numeric_columns) {
-  d[[v]] <- suppressWarnings(as.numeric(d[[v]]))
-}
-
-cat("CSV全体:", nrow(d), "件\n")
-cat("分析に使う列:\n")
-str(d[required])
+library(tidyverse)
+library(janitor)
 ```
 
-## 二値指標の分析対象と定義
-
-二値指標による分析では、`Age`、`SessionCount`、`InAppPurchaseAmount` がそろうレコードを用いる。\
-この対象内で両行動指標の第1四分位数を求め、各指標が境界以下なら「低い」とし、両方に該当する場合を1、該当しない場合を0とする。\
-連続値・離散値の同値により、「境界以下」の実際の割合は必ずしも25%にならない。\
-4状態の分析では年齢を必須にせず、プレイ回数と課金額がそろう全対象を用いるため、標本・境界が異なる。
-
 ```{r}
-base_data <- d[complete.cases(d[c("SessionCount", "InAppPurchaseAmount")]), ]
-prior_data <- d[complete.cases(d[c("Age", "SessionCount", "InAppPurchaseAmount")]), ]
-play_cutoff <- unname(quantile(prior_data$SessionCount, 0.25, type = 7))
-spend_cutoff <- unname(quantile(prior_data$InAppPurchaseAmount, 0.25, type = 7))
+# 1. 指定されたフォルダパスから「SAMPLE_」で始まるCSVファイル一覧を取得
+data_dir <- "C:/Users/js201/seminar-thesis/soccer"
+csv_files <- list.files(path = data_dir, pattern = "^SAMPLE_.*\\.csv$", full.names = TRUE)
 
-prior_data$low_play <- prior_data$SessionCount <= play_cutoff
-prior_data$low_spend <- prior_data$InAppPurchaseAmount <= spend_cutoff
-prior_data$low_both <- as.integer(prior_data$low_play & prior_data$low_spend)
-
-data.frame(
-  分析対象 = nrow(prior_data),
-  プレイ回数の第1四分位境界 = play_cutoff,
-  課金額の第1四分位境界 = spend_cutoff,
-  該当者数 = sum(prior_data$low_both == 1),
-  該当割合_percent = mean(prior_data$low_both == 1) * 100
-)
+# ファイルがちゃんと見つかっているかチェック
+print(paste("見つかったファイル数:", length(csv_files)))
 ```
 
-プレイ回数が8回以下、かつ課金額が約6.01ドル以下の人を「両方低い」と判定する。
-
-## 主要変数の分布確認
-
-二値指標から4状態へ進む分析の土台として、プレイ回数と課金額の要約統計量および分布を示す。課金額は分布の裾が長い可能性があるため、平均だけでなく中央値と四分位数も確認する。
+```{r}
+# 2. 4つのCSVを一括読み込み＆結合
+raw_df <- csv_files %>% 
+  set_names(basename(.)) %>% 
+  map_dfr(~ read_csv(.x, show_col_types = FALSE), .id = "source_file") %>% 
+  mutate(
+    league = str_extract(source_file, "(?<=SAMPLE_).*(?=_100_ROWS)")
+  ) %>% 
+  clean_names()
+```
 
 ```{r}
+# 3. 結合結果とカラム名の確認
+glimpse(raw_df)
+```
+
+```{r}
+library(tidyverse)
+library(janitor)
+```
+
+# 1.データの読み込みと結合
+
+```{r}
+
+data_dir <- "C:/Users/js201/seminar-thesis/soccer"
+csv_files <- list.files(path = data_dir, pattern = "^SAMPLE_.*\\.csv$", full.names = TRUE)
+
+raw_df <- csv_files %>% 
+  set_names(basename(.)) %>% 
+  map_dfr(~ read_csv(.x, show_col_types = FALSE), .id = "source_file") %>% 
+  mutate(
+    league = str_extract(source_file, "(?<=SAMPLE_).*(?=_100_ROWS)")
+  ) %>% 
+  clean_names()
+```
+
+# 2. 分析用データへの整形（1試合＝ホーム・アウェイの2行に変換）
+
+```{r}
+team_matches <- raw_df %>% 
+  mutate(match_id = row_number()) %>% 
+  # ホーム視点
+  transmute(
+    match_id,
+    league,
+    venue = "Home",
+    team = home_team,
+    opp_team = away_team,
+    goals = home_goals,
+    opp_goals = away_goals,
+    possession = parse_number(home_possession), # "53%" -> 53 に数値化
+    accuracy = home_accuracy,
+    passes_completed = home_passes_completed,
+    shots = home_shots,
+    shots_target = home_shots_target,
+    xg = home_xg,
+    crosses = home_crosses,
+    touches = home_touches,
+    tackles = home_tackles,
+    interceptions = home_interceptions,
+    clearances = home_clearances,
+    lballs = home_lballs
+  ) %>% 
+  bind_rows(
+    # アウェイ視点
+    raw_df %>% 
+      mutate(match_id = row_number()) %>% 
+      transmute(
+        match_id,
+        league,
+        venue = "Away",
+        team = away_team,
+        opp_team = home_team,
+        goals = away_goals,
+        opp_goals = home_goals,
+        possession = parse_number(away_possession), # "47%" -> 47 に数値化
+        accuracy = away_accuracy,
+        passes_completed = away_passes_completed,
+        shots = away_shots,
+        shots_target = away_shots_target,
+        xg = away_xg,
+        crosses = away_crosses,
+        touches = away_touches,
+        tackles = away_tackles,
+        interceptions = away_interceptions,
+        clearances = away_clearances,
+        lballs = away_lballs
+      )
+  ) %>% 
+  # 目的変数（勝敗）と派生指標の作成
+  mutate(
+    result = case_when(
+      goals > opp_goals ~ "Win",
+      goals == opp_goals ~ "Draw",
+      goals < opp_goals ~ "Loss"
+    ) %>% factor(levels = c("Win", "Draw", "Loss")),
+    is_win = if_else(goals > opp_goals, 1, 0),
+    shot_target_rate = if_else(shots > 0, shots_target / shots, 0), # 枠内シュート率
+    xg_per_shot = if_else(shots > 0, xg / shots, 0)                  # 1シュートあたりの決定機度
+  )
+
+# 整形後のデータ確認（800行になっているはず）
+glimpse(team_matches)
+```
+
+# 3. 探索的データ解析（EDA）：可視化
+
+```{r}
+# 主要変数（ボール支配率・xG）の四分位数と分布確認
 make_summary <- function(x, variable_name) {
   result <- data.frame(
     変数 = variable_name,
     有効件数 = length(x),
-    平均 = mean(x),
-    標準偏差 = sd(x),
-    第1四分位数 = unname(quantile(x, 0.25)),
-    中央値 = median(x),
-    第3四分位数 = unname(quantile(x, 0.75)),
-    最小値 = min(x),
-    最大値 = max(x)
+    平均 = mean(x, na.rm = TRUE),
+    標準偏差 = sd(x, na.rm = TRUE),
+    第1四分位数 = unname(quantile(x, 0.25, na.rm = TRUE)),
+    中央値 = median(x, na.rm = TRUE),
+    第3四分位数 = unname(quantile(x, 0.75, na.rm = TRUE)),
+    最小値 = min(x, na.rm = TRUE),
+    最大値 = max(x, na.rm = TRUE)
   )
-
   result[, -1] <- lapply(result[, -1], round, 2)
   result
 }
 
-# プレイ回数の表
-session_table <- make_summary(
-  prior_data$SessionCount,
-  "SessionCount"
-)
-session_table
-```
-
-```{r}
-hist(
-  base_data$SessionCount, 
-  breaks = "FD", 
-  col = "#4E79A7", 
-  border = "white",
-  main = "プレイ回数の分布", 
-  xlab = "SessionCount（回）", 
-  ylab = "人数")
-```
-
-プレイ回数は、中央値が10回で、第1四分位数が8回、第3四分位数が12回。中央の半数のユーザーはおおむね8∼12回の範囲にいる。
-
-```{r}
-# 課金額の表
-spending_table <- make_summary(
-  prior_data$InAppPurchaseAmount,
-  "InAppPurchaseAmount"
-)
-spending_table
-```
-
-```{r}
-d <- read.csv(
-  "C:/Users/js201/OneDrive/ドキュメント/2026春/ゼミ2/データセット/mobile_game_inapp_purchases.csv",
-  na.strings = c("", "NA")
-)
-
-x <- as.numeric(d$InAppPurchaseAmount)
-x <- x[is.finite(x)]
-
-cat("有効件数:", length(x), "\n")
-cat("範囲:", range(x), "\n")
-
-hist(
-  log1p(x),
-  breaks = 30,
-  col = "#F28E2B",
-  border = "white",
-  main = "課金額の分布（対数変換）",
-  xlab = "log(1 + 課金額［USD］)",
-  ylab = "人数"
+bind_rows(
+  make_summary(team_matches$possession, "possession (%)"),
+  make_summary(team_matches$xg, "xg")
 )
 ```
 
-課金額は、中央値が11.99ドルなのに対し、平均が103.76ドル。最大値も4,964.45ドルと大きく、少数の高額課金が平均を押し上げている、偏りの大きい分布だと考えられる。そのため、課金額は平均だけではなく中央値や四分位数も併せてみる必要がある。 ＊グラフは対数変換されている。
-
-## ジャンル別の単純集計
-
-二値指標（両方低い／それ以外）を用い、ゲームジャンルごとの人数と該当割合を算出する。割合だけでは少数ジャンルが目立つ場合があるため、分母となる人数も併記する。これは記述的な比較であり、ジャンルの因果効果を推定するものではない。
+## ボール支配率の分布（ヒストグラム）
 
 ```{r}
-genre_data <- prior_data[!is.na(prior_data$GameGenre), ]
-genre_split <- split(genre_data, genre_data$GameGenre)
-genre_summary <- do.call(rbind, lapply(names(genre_split), function(g) {
-  x <- genre_split[[g]]
-  n <- nrow(x)
-  k <- sum(x$low_both == 1)
-  ci <- if (n > 0) binom.test(k, n)$conf.int else c(NA_real_, NA_real_)
-  data.frame(
-    GameGenre = g,
-    人数 = n,
-    該当者数 = k,
-    該当割合_percent = 100 * k / n,
-    CI95下限_percent = 100 * ci[1],
-    CI95上限_percent = 100 * ci[2]
+# ボール支配率の分布（ヒストグラム）
+ggplot(team_matches, aes(x = possession)) +
+  geom_histogram(binwidth = 5, fill = "#4E79A7", color = "white") +
+  labs(
+    title = "ボール支配率の分布（全800チーム試合）",
+    x = "ボール支配率 (%)",
+    y = "チーム試合数"
+  ) +
+  theme_minimal(base_size = 13)
+```
+
+全800チーム試合におけるボール支配率（`possession`）の分布をヒストグラムで確認したところ、50%を中心として左右対称の正規分布に近い形状を描いていることが確認された。
+
+具体的には、支配率40%〜60%の区間（1ビン幅5%で40%・45%・50%・55%・60%付近）に大半の試合が集中しており、極端に支配率が高い（75%以上）または低い（25%以下）ワンサイドゲームは全体のごく一部に限られている。
+
+1試合の支配率は対戦する2チームで100%を分け合う構造にあるため、データ全体が特定の極端な試合に偏ることなくバランスよく分布していることがわかる。
+
+## リーグ別の単純集計表
+
+```{r}
+# リーグ別の単純集計表
+league_summary <- team_matches %>% 
+  group_by(league) %>% 
+  summarise(
+    チーム試合数 = n(),
+    勝利数 = sum(is_win == 1),
+    `勝率 (%)` = round(mean(is_win == 1) * 100, 1),
+    平均支配率 = round(mean(possession), 2),
+    平均ゴール期待率 = round(mean(xg), 2),
+    平均枠内シュート率 = round(mean(shot_target_rate), 2),
+    平均クリア数 = round(mean(clearances), 2)
   )
-}))
-genre_summary <- genre_summary[order(-genre_summary$該当割合_percent), ]
-genre_summary[, -1] <- lapply(genre_summary[, -1], round, 2)
-rownames(genre_summary) <- NULL
-genre_summary
+
+knitr::kable(league_summary, caption = "欧州4大リーグ別の単純集計表")
 ```
 
-```{r}
-plot_data <- genre_summary[order(genre_summary$該当割合_percent), ]
-par(mar = c(5, 10, 4, 2))
-barplot(plot_data$該当割合_percent, names.arg = plot_data$GameGenre,
-        horiz = TRUE, las = 1, col = "#4E79A7",
-        xlab = "低プレイ・低課金ユーザーの割合（%）",
-        main = "ジャンル別の低プレイ・低課金割合")
-par(mar = c(5, 4, 4, 2))
-```
+欧州4大リーグ（各リーグ100試合・計200チーム試合）ごとの平均値を比較したところ、1試合をホーム・アウェイの双方から集計しているため平均支配率はいずれのリーグも50.0%となる一方、攻撃・守備の指標にはリーグごとの特徴が表れた。
 
-割合はSandboxが9.80%で最も高く、Sportsが9.66%。Cardは4.23%で最も低くなっている。
+- **LaLiga（ラ・リーガ）：** 平均ゴール期待率が **1.38**、平均枠内シュート率が **0.35** と4リーグ中で最も高く、平均クリア数は **21.6回** と最も少ない。ペナルティエリア内での決定機創出とシュート精度が高く、自陣でボールを跳ね返す展開が相対的に少ない技術・ポゼッション志向の傾向がうかがえる。
+- **Ligue1（リーグアン）：** 勝率39.0%、平均ゴール期待率 1.32、平均クリア数 24.2回と、全体平均に近い標準的な数値を示している。
+- **PremierLeague（プレミアリーグ）：** 平均クリア数が **27.9回** と4リーグ中で突出して多い一方、平均ゴール期待率は **1.23**、平均枠内シュート率は **0.31** と最も低い水準にある。激しい攻守の切り替えの中でゴール前の守備対応（クリア）が多く発生し、質の高い決定機を作る難易度が高いリーグ特性が示されている。
+- **SerieA（セリエA）：** 勝利数が83勝（勝率 **41.5%**、引き分けが他リーグより少ない）と最も高く、平均ゴール期待率（1.30）や平均クリア数（23.1回）はいずれも4リーグの中間的な水準に位置している。
 
-## 属性を調整したロジスティック回帰
+※なお、ここでの集計はリーグ全体の単純平均による記述的な比較であり、対戦カード間の戦力差などを統制した因果効果を示すものではない。
 
-目的変数はプレイ回数と課金額から作る二値代理指標である。\
-年齢・国・端末・ジャンルを説明変数として、各属性と該当状態との関連を同時に推定する。\
-目的変数作成に使う行と、説明変数の欠損を除いた回帰標本は異なるため、回帰に用いた標本数と該当者数を報告する。\
-カテゴリ変数の係数はそれぞれ基準カテゴリとの比較であり、変数全体の検定結果も確認する。
+## グラフ①：ボール支配率と勝率の非線形関係
 
 ```{r}
-model_columns <- c("low_both", "Age", "Country", "Device", "GameGenre")
-model_data <- prior_data[
-  complete.cases(prior_data[model_columns]) &
-    !is.na(prior_data$Country) & !is.na(prior_data$Device) &
-    !is.na(prior_data$GameGenre),
-]
 
-model_data$Country <- droplevels(factor(model_data$Country))
-model_data$Device <- droplevels(factor(model_data$Device))
-model_data$GameGenre <- droplevels(factor(model_data$GameGenre))
+# グラフ①：ボール支配率と勝率の非線形関係
+p1 <- ggplot(team_matches, aes(x = possession, y = is_win)) +
+  geom_smooth(method = "loess", color = "#1b9e77", fill = "#1b9e77", alpha = 0.2) +
+  geom_hline(yintercept = mean(team_matches$is_win), linetype = "dashed", color = "gray40") +
+  scale_y_continuous(labels = scales::percent_format()) +
+  labs(
+    title = "ボール支配率と勝率の関係（欧州4大リーグ・計800チーム試合）",
+    subtitle = "点線は全体の平均勝率（約37.5%）",
+    x = "ボール支配率 (%)",
+    y = "勝率"
+  ) +
+  theme_minimal(base_size = 13)
 
-cat("回帰標本:", nrow(model_data), "件\n")
-cat("該当者:", sum(model_data$low_both == 1), "人\n")
-cat("非該当者:", sum(model_data$low_both == 0), "人\n")
-
-logit_model <- glm(
-  low_both ~ Age + Country + Device + GameGenre,
-  data = model_data,
-  family = binomial(link = "logit")
-)
-summary(logit_model)
-```
-
-係数はオッズ比に変換し、95% Wald信頼区間とp値を示す。
-
-```{r}
-coef_mat <- coef(summary(logit_model))
-or_table <- data.frame(
-  変数 = rownames(coef_mat),
-  係数 = coef_mat[, "Estimate"],
-  標準誤差 = coef_mat[, "Std. Error"],
-  オッズ比 = exp(coef_mat[, "Estimate"]),
-  CI95下限 = exp(coef_mat[, "Estimate"] - 1.96 * coef_mat[, "Std. Error"]),
-  CI95上限 = exp(coef_mat[, "Estimate"] + 1.96 * coef_mat[, "Std. Error"]),
-  p値 = coef_mat[, "Pr(>|z|)"],
-  row.names = NULL
-)
-or_table[, -1] <- lapply(or_table[, -1], round, 4)
-or_table
-```
-
-```{r}
-# 各カテゴリ変数を全体として評価する尤度比検定
-drop1(logit_model, test = "Chisq")
-
-data.frame(
-  回帰標本数 = nobs(logit_model),
-  該当者数 = sum(model_data$low_both == 1),
-  非該当者数 = sum(model_data$low_both == 0),
-  AIC = AIC(logit_model),
-  null_deviance = logit_model$null.deviance,
-  residual_deviance = logit_model$deviance
-)
-```
-
-| 項目 | 出力の場所 | 数値 | 読み取り方 |
-|:-----------------|:-----------------|-----------------:|:-----------------|
-| 回帰分析の対象人数 | 回帰標本数 | 2,667人 | 年齢・国・端末・ジャンルなど、モデルに使う情報がそろった人数 |
-| 回帰分析での該当者数 | 該当者数 | 204人 | 回帰標本のうち、低プレイ・低課金の両方に該当した人数 |
-| 年齢のオッズ比 | `or_table` のAge行「オッズ比」 | 1.0009 | 年齢が1歳上がったとき、該当するオッズがわずかに高くなる推定。ただし、ほぼ1に近い |
-| 年齢の95%信頼区間 | `or_table` のAge行「CI95下限～CI95上限」 | 0.9889～1.0131 | 1を含んでいる |
-| 年齢との個別の関連 | `summary(logit_model)` のAge行 `Pr(>\|z\|)` | p = 0.879 | 5%水準を上回り、年齢との個別の関連は確認できない |
-| 年齢との全体的な関連 | `drop1()` のAge行 `Pr(>Chi)` | p = 0.8794 | 年齢をモデルから除いても、適合度に明確な変化は確認できない |
-| 国全体との関連 | `drop1()` のCountry行 `Pr(>Chi)` | p = 0.3221 | 国全体としての明確な関連は確認できない |
-| 端末全体との関連 | `drop1()` のDevice行 `Pr(>Chi)` | p = 0.9009 | 端末全体としての明確な関連は確認できない |
-| ジャンル全体との関連 | `drop1()` のGameGenre行 `Pr(>Chi)` | p = 0.5337 | ジャンル全体としての明確な関連は確認できない |
-
-回帰分析の対象は2,667人で、そのうち低プレイ・低課金の両方に該当した人は204人だった。 年齢のオッズ比は1.0009、95%信頼区間は0.9889∼1.0131で、信頼区間は1を含んでいる。 年齢のp値も個別の係数検定で0.879、変数全体の検定で0.8794となり、年齢との明確な関連は確認できなかった。
-
-国・端末・ジャンルについても、変数全体の検定結果はそれぞれp = 0.3221、p = 0.9009、p = 0.5337で、いずれも5%水準を上回っている。 したがって、この分析では、年齢・国・端末・ジャンルと低プレイ・低課金の代理指標との明確な関連は確認できなかった。
-
-## 4状態の定義
-
-二値指標で捉えた状態をさらに詳しく見るため、年齢を必須とせず、プレイ回数と課金額がそろう対象を用いて、それぞれの第1四分位数を計算する。 プレイ回数と課金額の低さを別々に扱い、二つの二値指標の組み合わせから4状態を作る。同じ境界値を含むユーザーは「低い」側に分類する。
-
-| 状態                   | プレイ回数 | 課金額   |
-|:-----------------------|:-----------|:---------|
-| 低プレイのみ           | 低い       | 低くない |
-| 低課金のみ             | 低くない   | 低い     |
-| 低プレイ・低課金の両方 | 低い       | 低い     |
-| どちらも低くない       | 低くない   | 低くない |
-
-```{r}
-play_cutoff_4state <- unname(quantile(base_data$SessionCount, 0.25, type = 7))
-spend_cutoff_4state <- unname(quantile(base_data$InAppPurchaseAmount, 0.25, type = 7))
-base_data$low_play <- base_data$SessionCount <= play_cutoff_4state
-base_data$low_spend <- base_data$InAppPurchaseAmount <= spend_cutoff_4state
-base_data$state <- with(base_data, ifelse(
-  low_play & low_spend, "低プレイ・低課金の両方",
-  ifelse(low_play, "低プレイのみ",
-         ifelse(low_spend, "低課金のみ", "どちらも低くない"))
-))
-base_data$state <- factor(
-  base_data$state,
-  levels = c("低プレイのみ", "低課金のみ", "低プレイ・低課金の両方", "どちらも低くない")
-)
-state_counts <- table(base_data$state)
-data.frame(状態 = names(state_counts), 人数 = as.integer(state_counts),
-           割合_percent = round(100 * prop.table(state_counts), 2))
-```
-
-最も多いのは「どちらも低くない」人で、全体の51.00%だった。 一方、低プレイのみは24.00%、低課金のみは17.49%だった。 この分類から、プレイ回数の少なさと課金額の少なさは、同じ状況としてまとめずに分けてみる必要があることが分かる。
-
-\## ジャンルとの関連
-
-ジャンルと4状態のクロス集計を行い、ジャンル内の構成割合を示す。 Pearsonのカイ二乗統計量とモンテカルロ法によるp値を併記し、カテゴリの期待度数が小さい場合にも漸近近似だけに依存しないようにする。\
-検定は分布全体の関連を評価するもので、特定ジャンルの因果効果を示すものではない。
-
-```{r}
-genre_state_data <- base_data[!is.na(base_data$GameGenre), ]
-genre_state <- table(genre_state_data$GameGenre, genre_state_data$state)
-genre_state
-round(100 * prop.table(genre_state, margin = 1), 1)
-set.seed(20261013)
-chisq.test(genre_state, simulate.p.value = TRUE, B = 10000)
+print(p1)
 
 ```
 
-ジャンルと4つのユーザー状態の関連を検定した結果、統計的に明確な関連は確認されなかった（χ² = 42.478、モンテカルロ法による p = 0.4556）。p値は一般的な5%水準を上回っている。
+- 単純に"支配率が上がるほど勝率が直線的に上がる"わけではなく、支配率42%〜60%の区間では勝率が約40%前後で完全に横ばい（むしろ58%付近に向かって微減）している。
 
-割合を記述的に見ると、「低プレイ・低課金の両方」の割合はSportsで10.0%、Sandboxで9.7%と高く、Cardで4.1%、MOBAとPuzzleで4.6%と低くなっている。\
-ただし、全体の検定では有意な関連が確認されていないため、これらのジャンル間の差を統計的に明確な差として結論づけることはできない。
+- 支配率が60%を超えたあたりから急激に勝率が跳ね上がる（70%超で勝率60〜80%台）構造になっており、中途半端にボールを持つだけでは勝率が上がらないことがわかる。
 
-シミュレーションによるカイ二乗検定の結果、ジャンルとユーザー状態の間に統計的に有意な関連は確認されなかった（χ² = 42.478、p = 0.4556）。\
-「低プレイ・低課金の両方」に該当する割合はジャンルごとに異なって見られたが、全体の検定結果からは、ジャンルによる明確な構成差があるとはいえない。
-
-## 年齢差の補助分析
-
-年齢が利用できる対象者について4状態間の年齢分布を比較する。年齢の正規性を前提にしないKruskal–Wallis検定を補助的に用い、各群の人数・中央値も併記する。探索的分析として解釈する。
+## グラフ②：「ボール支配率とゴール期待値（xG）の関係
 
 ```{r}
-age_data <- base_data[!is.na(base_data$Age), ]
-age_summary <- do.call(rbind, lapply(split(age_data$Age, age_data$state), function(x) {
-  data.frame(人数 = length(x), 中央値 = median(x), 第1四分位数 = quantile(x, .25),
-             第3四分位数 = quantile(x, .75))
-}))
-age_summary$状態 <- rownames(age_summary)
-rownames(age_summary) <- NULL
-age_summary[, c("状態", "人数", "中央値", "第1四分位数", "第3四分位数")]
-kruskal.test(Age ~ state, data = age_data)
+# グラフ②：「ボール支配率とゴール期待値（xG）の関係
+p2 <- team_matches %>% 
+  filter(result != "Draw") %>% 
+  ggplot(aes(x = possession, y = xg, color = result)) +
+  geom_point(alpha = 0.35, size = 2) +
+  geom_smooth(method = "lm", se = FALSE, linewidth = 1.2) +
+  scale_color_manual(values = c("Win" = "#0072B2", "Loss" = "#D55E00"), labels = c("勝利 (Win)", "敗北 (Loss)")) +
+  labs(
+    title = "ボール支配率とゴール期待値（xG）の関係（勝敗別）",
+    subtitle = "同じ支配率でも、勝利チームと敗北チームでxG（決定機の質）に明確な差があるか",
+    x = "ボール支配率 (%)",
+    y = "ゴール期待値 (xG)",
+    color = "試合結果"
+  ) +
+  theme_minimal(base_size = 13)
+
+print(p2)
 ```
 
-年齢が欠損していない2,835人を、4つの状態に分けて比較した結果。
+- 同じ支配率（たとえば60%）であっても、勝利チーム（青線）のゴール期待率平均は約2.0であるのに対し、敗北チーム（オレンジ線）のゴール期待率平均は約1.1と、約2倍の開きがある。
 
-状態間に統計的に有意な差は確認されなかった（χ²(3) = 1.9374、p = 0.5855）。\
-各状態の年齢中央値は32～34歳であり、今回のデータでは、年齢分布がユーザー状態によって明確に異なるとはいえない。
+- 特に右下の領域（支配率65%〜78%なのにゴール期待率が1.5未満のオレンジ色の点）は、「ボールは支配しているが、相手の守備ブロックを崩せず決定機を作れていない（＝持たされている）試合」の典型例になっている。
 
-## 閾値の感度分析
-
-「低い」の定義を下位20%、25%、30%に変え、両方が低いユーザーの人数と割合を比較する。プレイ回数は離散的なため、分位点境界以下に含まれる人数の割合が指定した割合と一致しない場合がある。境界値・該当人数・分析対象数をあわせて示す。
+## 高ポゼッション基準の感度分析（50% / 55% / 60%）
 
 ```{r}
-sensitivity <- do.call(rbind, lapply(c(.20, .25, .30), function(p) {
-  cp <- unname(quantile(base_data$SessionCount, p, type = 7))
-  ca <- unname(quantile(base_data$InAppPurchaseAmount, p, type = 7))
-  both <- base_data$SessionCount <= cp & base_data$InAppPurchaseAmount <= ca
-  data.frame(
-    分位点_percent = 100 * p,
-    プレイ回数境界 = cp,
-    課金額境界 = ca,
-    両方低い人数 = sum(both),
-    分析対象数 = length(both),
-    両方低い割合_percent = 100 * mean(both)
+#高ポゼッション基準の感度分析（50% / 55% / 60%）
+win_loss_data <- team_matches %>% filter(result != "Draw")
+
+sensitivity_poss <- map_dfr(c(50, 55, 60), function(cutoff) {
+  sub_df <- win_loss_data %>% filter(possession >= cutoff)
+  tibble(
+    支配率基準_以上 = paste0(cutoff, "%以上"),
+    該当試合数 = nrow(sub_df),
+    全体比_percent = round(nrow(sub_df) / nrow(win_loss_data) * 100, 1),
+    勝利数 = sum(sub_df$result == "Win"),
+    敗北数 = sum(sub_df$result == "Loss"),
+    勝率_percent = round(mean(sub_df$result == "Win") * 100, 1)
   )
-}))
-sensitivity
+})
+
+
+knitr::kable(sensitivity_poss, caption = "高ポゼッション基準の感度分析（50% / 55% / 60%）")
 ```
 
-低プレイ・低課金の判定基準による結果の変化を確認するため、下位20%、25%、30%を基準とした感度分析を行った。\
-その結果、両方に該当するユーザーは、下位20%基準で112人（3.88%）、25%基準で217人（7.51%）、30%基準で276人（9.56%）であった。判定基準を広げると該当者の割合も増加したため、該当者数や割合は、低プレイ・低課金とする境界の設定に左右される。したがって、7.51%という割合は、下位25%を基準とした場合の結果として解釈する必要がある。
+引き分けを除いた勝敗確定試合（全630チーム試合）を対象に、「高いボール支配率（高ポゼッション）」の判定基準を **50%以上・55%以上・60%以上** に変化させて該当試合数と勝率を比較する感度分析を行った。
+
+- **50%以上基準：** 該当 **324試合**（全体の51.4%）、うち177勝147敗で勝率は **54.6%**
+- **55%以上基準：** 該当 **226試合**（全体の35.9%）、うち134勝92敗で勝率は **59.3%**
+- **60%以上基準：** 該当 **140試合**（全体の22.2%）、うち89勝51敗で勝率は **63.6%**
+
+基準を50%から55%、60%へと厳しくするにつれて対象試合数は減少する一方、勝率は54.6% → 59.3% → 63.6%へと段階的に上昇した。\
+しかし同時に、**支配率60%以上という明確な主導権を握った試合であっても、依然として36.4%（140試合中51試合）は敗北している**ことが数値で確認された。
+
+よって、本研究の決定木分析では、十分なサンプルサイズ（226試合）を確保しつつ、単なる互角（50%前後）を除外できる **「支配率55%以上（勝率59.3%・敗北率40.7%）」** を高ポゼッション試合の基準として採用する。

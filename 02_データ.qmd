@@ -6,15 +6,16 @@ execute:
   message: false
 ---
 
-| 項目           | 内容                                       |
-|:---------------|:-------------------------------------------|
-| 利用データ     | Mobile Game In-App Purchases Dataset 2025  |
-| 取得元         | Kaggle（Pratyush Puri 氏公開データセット） |
-| データファイル | `mobile_game_inapp_purchases.csv`          |
-| 取得日         | 2026年10月13日                             |
-| レコード数     | 3,024件（欠損値処理前）                    |
-| 変数数         | 13変数                                     |
-| ライセンス     | CC0: Public Domain（Kaggle掲載情報）       |
+|                |                                                     |
+|----------------|-----------------------------------------------------|
+| **項目**       | **内容**                                            |
+| 利用データ     | European Football Historical Matches (Sample)       |
+| 取得元         | Kaggle（Abderrazek Souguir 氏公開データセット）     |
+| データファイル | `SAMPLE_LaLiga_100_ROWS.csv` ほか4リーグ計4ファイル |
+| 取得日         | 2026年12月5日                                       |
+| レコード数     | 400試合（チーム単位整形後：800チーム試合）          |
+| 変数数         | 55変数（整形後分析用：22変数）                      |
+| ライセンス     | CC0: Public Domain / Kaggle掲載情報に準拠           |
 
 : データの出典
 
@@ -22,114 +23,178 @@ execute:
 
 ## データの準備
 
-Kaggleで公開されている `mobile_game_inapp_purchases.csv` を読み込み、分析に使う列の存在、データ型、欠損値を確認する。掲載ページでは、本データはモバイルゲーム利用者の属性・利用行動・アプリ内課金行動を含む合成データと説明されている。実際のゲーム利用ログではない点に留意する。
+Kaggleで公開されている欧州4大リーグ（ラ・リーガ、リーグアン、プレミアリーグ、セリエA）の試合統計CSVファイルを読み込み、分析に使う列の存在、データ型、欠損値を確認する。\
+本データは欧州主要リーグの歴史的試合データから各リーグ100試合ずつ抽出されたサンプル版であり、試合ごとのチーム別パフォーマンス指標およびゴール期待値（xG）を含む実測試合スタッツである。
 
 ```{r}
-csv_path <- "C:/Users/js201/OneDrive/ドキュメント/2026春/ゼミ2/データセット/mobile_game_inapp_purchases.csv"
-raw_data <- read.csv(
-  csv_path,
-  check.names = FALSE,
-  stringsAsFactors = FALSE,
-  na.strings = c("", "NA")
-)
+library(tidyverse)
+library(janitor)
 
+data_dir <- "C:/Users/js201/seminar-thesis/soccer"
+csv_files <- list.files(path = data_dir, pattern = "^SAMPLE_.*\\.csv$", full.names = TRUE)
+
+if (length(csv_files) == 0) {
+  stop("CSVファイルが見つかりません。フォルダパスを確認してください: ", data_dir)
+}
+
+# 4リーグのCSVを一括読み込み＆結合
+raw_df <- csv_files %>% 
+  set_names(basename(.)) %>% 
+  map_dfr(~ read_csv(.x, show_col_types = FALSE), .id = "source_file") %>% 
+  mutate(
+    league = str_extract(source_file, "(?<=SAMPLE_).*(?=_100_ROWS)")
+  ) %>% 
+  clean_names()
+
+# 分析に必要な主要列の存在確認
 required <- c(
-  "UserID", "Age", "Gender", "Country", "Device", "GameGenre",
-  "SessionCount", "AverageSessionLength", "SpendingSegment",
-  "InAppPurchaseAmount", "FirstPurchaseDaysAfterInstall",
-  "PaymentMethod", "LastPurchaseDate"
+  "date", "home_team", "away_team", "result",
+  "home_goals", "away_goals", "home_possession", "away_possession",
+  "home_accuracy", "away_accuracy", "home_passes_completed", "away_passes_completed",
+  "home_shots", "away_shots", "home_shots_target", "away_shots_target",
+  "home_xg", "away_xg", "home_crosses", "away_crosses",
+  "home_touches", "away_touches", "home_tackles", "away_tackles",
+  "home_interceptions", "away_interceptions", "home_clearances", "away_clearances",
+  "home_lballs", "away_lballs", "league"
 )
-missing_columns <- setdiff(required, names(raw_data))
+missing_columns <- setdiff(required, names(raw_df))
 if (length(missing_columns) > 0) {
   stop("CSVに必要な列がありません: ", paste(missing_columns, collapse = ", "))
 }
 
-# 空文字列を欠損値にそろえ、数値・日付列の型を整える
-clean_text <- function(x) {
-  x <- trimws(as.character(x))
-  x[x == ""] <- NA_character_
-  x
-}
-
-game_data <- raw_data
-text_columns <- c("UserID", "Gender", "Country", "Device", "GameGenre",
-                  "SpendingSegment", "PaymentMethod")
-for (v in text_columns) game_data[[v]] <- clean_text(game_data[[v]])
-
-numeric_columns <- c("Age", "SessionCount", "AverageSessionLength",
-                     "InAppPurchaseAmount", "FirstPurchaseDaysAfterInstall")
-for (v in numeric_columns) {
-  game_data[[v]] <- suppressWarnings(as.numeric(game_data[[v]]))
-}
-game_data$LastPurchaseDate <- as.Date(clean_text(game_data$LastPurchaseDate))
-
-cat("CSV全体:", nrow(game_data), "件、", ncol(game_data), "変数\n")
-cat("列名・型:\n")
-str(game_data)
+cat("CSV全体（試合単位）:", nrow(raw_df), "試合、", ncol(raw_df), "変数\n")
+cat("リーグ別内訳:\n")
+print(table(raw_df$league))
 ```
 
 ```{r}
+# 欠損値の確認（分析に使用する主要変数）
 missing_summary <- data.frame(
   変数 = required,
-  欠損数 = vapply(game_data[required], function(x) sum(is.na(x)), numeric(1)),
-  欠損割合 = round(vapply(game_data[required], function(x) mean(is.na(x)), numeric(1)) * 100, 1)
+  欠損数 = vapply(raw_df[required], function(x) sum(is.na(x)), numeric(1)),
+  欠損割合 = round(vapply(raw_df[required], function(x) mean(is.na(x)), numeric(1)) * 100, 1)
 )
-missing_summary
+missing_summary %>% filter(欠損数 > 0) -> missing_only
+if (nrow(missing_only) == 0) {
+  cat("主要変数に欠損値はありません（全31変数で欠損数 0）。\n")
+} else {
+  print(missing_only)
+}
 ```
 
 ## データ概要
 
-本データは利用者単位の合成データで、年齢・性別・国・端末・ゲームジャンルなどの属性に加え、セッション数、平均セッション時間、課金区分、課金総額、初回購入までの日数、支払方法、最終購入日を含む。Kaggle掲載ページでは3,024件・13変数とされ、欠損値を含む。
+本データは1試合を1レコードとする横持ち形式（ホーム・アウェイ別の列構成）で記録されており、各リーグ100試合・計400試合を収録している。本研究では、各試合をホームチーム視点とアウェイチーム視点に分解し、1試合につき2レコード（計800チーム試合）の縦持ちデータに整形して分析を行う。
 
-本研究は「モバイルゲームにおける過疎及び低課金ユーザーの行動特徴とサービス終了リスクに関する研究」で扱った問題意識と分析の流れを土台とする。プレイ回数（`SessionCount`）と課金額（`InAppPurchaseAmount`）の双方が低いユーザーを二値指標で捉え、属性・ジャンルとの関係を調べたうえで、両指標の低さを分けた4状態も分析する。これらは同じデータに対する一連の分析である。なお、このデータには実際の離脱・退会やゲームタイトルのサービス終了実績はないため、分類は実測されたサービス終了リスクではなく、ユーザー行動の代理指標として扱う。
+なお、本データには試合終了時点のチーム別集計値のみが含まれ、試合中の時間帯別スコア推移、選手の走行距離、監督の戦術変更タイミングといった時系列イベントログは含まれない。そのため、本分析では試合終了時点の各種スタッツをチームの戦術的パフォーマンスを表す代理指標として扱う。
 
-| 項目 | 内容 |
-|:-----------------|:-----------------------------------------------------|
-| データの単位 | 利用者単位（1行が1レコード） |
-| データの性質 | Kaggle掲載者の説明による合成データ |
-| 主要な行動指標 | セッション数、平均セッション時間、課金総額、初回購入までの日数、最終購入日 |
-| 本研究の分析 | 二値指標と属性・ジャンルの関連、4状態の構成とジャンル別比較 |
-| 主な制約 | 実際の利用ログ・継続／離脱結果・サービス終了実績は含まれない |
+|  |  |
+|----|----|
+| **項目** | **内容** |
+| データの単位 | 試合単位（400試合）→ チーム試合単位（800レコード）へ整形 |
+| データの性質 | 欧州4大リーグの実測試合統計データ（各リーグ100試合サンプル） |
+| 主要な行動指標 | ボール支配率、ゴール期待値（xG）、枠内シュート率、パス成功率、クリア数、クロス数、ロングボール数 |
+| 本研究の分析 | 非線形性の可視化（EDA）、機械学習による勝敗予測・重要度評価、オッズ比検定、高ポゼッション試合の決定木分析、リーグ別比較 |
+| 主な制約 | 試合中の時間帯別推移・選手の疲労度・戦術交代ログは含まれない |
 
-分析ごとに利用可能な項目が異なるため、対象者数を区別する。二値指標の境界は年齢・プレイ回数・課金額がそろう2,835人で求め、属性を含む回帰モデルはさらに国・端末・ジャンルの欠損を除いた2,667人を用いる。一方、4状態分析は年齢を条件とせず、プレイ回数と課金額がそろう2,888人を対象とする。このため、二値分析と4状態分析では境界値や該当者数がわずかに異なる。
+分析ごとに目的変数の定義が異なるため、対象レコード数を区別する。
 
-| 変数名 | 型 | 説明 | 単位・値 |
-|:-----------------|:-----------------|:------------------|:-----------------|
-| `UserID` | 文字列 | 利用者の識別子 | UUID形式 |
-| `Age` | 整数 | 利用者の年齢 | 歳（説明上13～54歳） |
-| `Gender` | 文字列 | 性別区分 | Male、Female、Other |
-| `Country` | 文字列 | 国・地域 | 複数のゲーム市場 |
-| `Device` | 文字列 | 利用端末 | iOS、Android等 |
-| `GameGenre` | 文字列 | 主なゲームジャンル | MOBA、Puzzle、Racing等 |
-| `SessionCount` | 整数 | ゲームセッション数 | 回 |
-| `AverageSessionLength` | 数値 | 1セッションあたりの平均時間 | 分 |
-| `SpendingSegment` | 文字列 | 課金区分 | Whale、Dolphin、Minnow |
-| `InAppPurchaseAmount` | 数値 | アプリ内課金総額 | 米ドル |
-| `FirstPurchaseDaysAfterInstall` | 整数 | インストールから初回購入までの日数 | 日 |
-| `PaymentMethod` | 文字列 | 支払方法 | クレジットカード、PayPal等 |
-| `LastPurchaseDate` | 日付 | 最後の購入日 | 2025年の日付（掲載ページの説明） |
+- 探索的データ解析（EDA：支配率と勝率の非線形関係）では引き分けを含む**全800チーム試合**を対象とする。
+
+- 機械学習モデル（ロジスティック回帰・ランダムフォレスト）および統計的オッズ比の検証では、勝敗を明確に分類するため引き分け（`Draw`）を除外した**勝利・敗北の2値データ**を用いる。
+
+- 高ポゼッション試合の決定木分析ではそのうち**ボール支配率55%以上の試合**を抽出して分析する。
+
+|  |  |  |  |
+|----|----|----|----|
+| **変数名（整形後）** | **型** | **説明** | **単位・値** |
+| `match_id` | 整数 | 試合の識別子 | 1～400 |
+| `league` | 文字列 | 所属リーグ区分 | LaLiga、Ligue1、PremierLeague、SerieA |
+| `venue` | 文字列 | 試合会場区分 | Home、Away |
+| `team` / `opp_team` | 文字列 | 自チーム名・対戦相手チーム名 | クラブ名 |
+| `goals` / `opp_goals` | 数値 | 自チーム得点・失点 | 点 |
+| `result` | 因子 | 試合結果区分 | Win、Draw、Loss |
+| `is_win` | 整数 | 勝利ダミー変数 | 1（勝利）、0（引分・敗北） |
+| `possession` | 数値 | ボール支配率（文字列`%`を数値化） | \% |
+| `accuracy` | 数値 | パス成功率 | 0.00～1.00 |
+| `passes_completed` | 数値 | パス成功本数 | 本 |
+| `shots` | 数値 | 総シュート数 | 本 |
+| `shots_target` | 数値 | 枠内シュート数 | 本 |
+| `shot_target_rate` | 数値 | 枠内シュート率（`shots_target / shots`） | 0.00～1.00 |
+| `xg` | 数値 | ゴール期待値（Expected Goals） | 点（期待値） |
+| `xg_per_shot` | 数値 | 1シュートあたりのゴール期待値（`xg / shots`） | 点/本 |
+| `crosses` | 数値 | クロス供給本数 | 本 |
+| `touches` | 数値 | ボールタッチ総数 | 回 |
+| `tackles` | 数値 | タックル数 | 回 |
+| `interceptions` | 数値 | インターセプト数 | 回 |
+| `clearances` | 数値 | クリア数 | 回 |
+| `lballs` | 数値 | ロングボール本数 | 本 |
 
 : 変数一覧
 
 ## 基本統計量
 
-主要な連続変数の分布を確認する。4状態分析はプレイ回数と課金額の両方が観測されているレコードを対象とし、年齢比較はさらに年齢が観測されているレコードを対象とする。欠損値処理の結果、分析ごとに標本数は異なる。
+チーム単位に整形したデータ（`team_matches`）を作成し、主要な連続変数の分布を確認する。\
+また、引き分け除外後の2値分類データ（`model_df`）および支配率55%以上の高ポゼッション試合（`high_poss_df`）の標本数を明記する。
 
 ```{r}
-main_data <- game_data[complete.cases(
-  game_data[c("SessionCount", "InAppPurchaseAmount")]
-), ]
-age_data <- main_data[!is.na(main_data$Age), ]
+# 1試合＝ホーム・アウェイの2行に整形
+team_matches <- raw_df %>% 
+  mutate(match_id = row_number()) %>% 
+  transmute(
+    match_id, league, venue = "Home",
+    team = home_team, opp_team = away_team,
+    goals = home_goals, opp_goals = away_goals,
+    possession = parse_number(home_possession),
+    accuracy = home_accuracy, passes_completed = home_passes_completed,
+    shots = home_shots, shots_target = home_shots_target,
+    xg = home_xg, crosses = home_crosses, touches = home_touches,
+    tackles = home_tackles, interceptions = home_interceptions,
+    clearances = home_clearances, lballs = home_lballs
+  ) %>% 
+  bind_rows(
+    raw_df %>% 
+      mutate(match_id = row_number()) %>% 
+      transmute(
+        match_id, league, venue = "Away",
+        team = away_team, opp_team = home_team,
+        goals = away_goals, opp_goals = home_goals,
+        possession = parse_number(away_possession),
+        accuracy = away_accuracy, passes_completed = away_passes_completed,
+        shots = away_shots, shots_target = away_shots_target,
+        xg = away_xg, crosses = away_crosses, touches = away_touches,
+        tackles = away_tackles, interceptions = away_interceptions,
+        clearances = away_clearances, lballs = away_lballs
+      )
+  ) %>% 
+  mutate(
+    result = case_when(
+      goals > opp_goals ~ "Win",
+      goals == opp_goals ~ "Draw",
+      goals < opp_goals ~ "Loss"
+    ) %>% factor(levels = c("Win", "Draw", "Loss")),
+    is_win = if_else(goals > opp_goals, 1, 0),
+    shot_target_rate = if_else(shots > 0, shots_target / shots, 0),
+    xg_per_shot = if_else(shots > 0, xg / shots, 0)
+  )
 
-cat("4状態分析の対象 N =", nrow(main_data), "\n")
-cat("年齢比較の対象 N =", nrow(age_data), "\n")
+win_loss_data <- team_matches %>% filter(result != "Draw")
+high_poss_data <- win_loss_data %>% filter(possession >= 55)
+
+cat("EDA全体（チーム試合単位） N =", nrow(team_matches), "\n")
+cat("勝敗2値分析（引き分け除外） N =", nrow(win_loss_data), "\n")
+cat("高ポゼッション分析（支配率55%以上） N =", nrow(high_poss_data), "\n")
 ```
 
 ```{r}
-summary_variables <- c("Age", "SessionCount", "AverageSessionLength",
-                       "InAppPurchaseAmount", "FirstPurchaseDaysAfterInstall")
+summary_variables <- c(
+  "possession", "xg", "xg_per_shot", "shots", "shots_target",
+  "shot_target_rate", "accuracy", "passes_completed",
+  "crosses", "clearances", "lballs"
+)
+
 summary_data <- do.call(rbind, lapply(summary_variables, function(v) {
-  x <- game_data[[v]]
+  x <- team_matches[[v]]
   data.frame(
     変数 = v,
     有効件数 = sum(!is.na(x)),
@@ -144,68 +209,43 @@ summary_data[, -1] <- lapply(summary_data[, -1], function(x) round(x, 2))
 summary_data
 ```
 
-## 時系列の可視化
+全800チーム試合（400試合×ホーム・アウェイ2チーム）における主要11変数の基本統計量を確認したところ、すべての変数で有効件数は800件であり、欠損値による標本数の減少は見られなかった。
 
-`LastPurchaseDate` は各レコードに記録された最後の購入日であり、ユーザーの連続した利用履歴ではない。そのため、月別件数はデータ内の日付の分布を示すもので、利用者数や継続率の時系列推移を表すものではない。
+- **ボール支配率（`possession`）は平均50.00%（標準偏差11.46%、中央値50.00%）**\
+  で対称に分布しており、最小21.00%から最大79.00%まで幅広い試合展開が含まれている。\
+- **ゴール期待値（`xg`）は平均1.31（標準偏差0.80、中央値1.20、最大5.10）**であり、\
+- **1シュートあたりのゴール期待値（`xg_per_shot`）は平均0.10（中央値0.09）**であった。\
+  これは、一般的なシュート1本あたりの得点期待値が約10%前後であることを示している。
 
-```{r}
-valid_dates <- game_data$LastPurchaseDate[!is.na(game_data$LastPurchaseDate)]
+攻撃・パス関連の指標では、
 
-if (length(valid_dates) > 0) {
-  month_counts <- table(format(valid_dates, "%Y-%m"))
+- **1試合あたりの総シュート数（`shots`）**が平均12.54本（標準偏差5.02本）、
+- **枠内シュート数（`shots_target`）**が平均4.07本（標準偏差2.48本）、
+- **枠内シュート率（`shot_target_rate`）**が平均0.32（中央値0.33）\
+  となり、全シュートの約3分の1が枠内に飛ぶ構造が確認された。
+- **パス成功率（`accuracy`）**は平均0.77（標準偏差0.07、最小0.51～最大0.92）、
+- **パス成功本数（`passes_completed`）**は平均386.80本（標準偏差129.99本）\
+  とチームや戦術によるばらつきが大きい。
 
-  par(mar = c(8, 4, 4, 2))
-  barplot(
-    month_counts,
-    las = 2,
-    cex.names = 0.8,
-    col = "#4E79A7",
-    xlab = "",
-    ylab = "レコード数",
-    main = "最終購入日の年月別分布"
-  )
-  mtext("最終購入日の年月", side = 1, line = 6)
-  par(mar = c(5, 4, 4, 2))
-} else {
-  cat("有効なLastPurchaseDateがないため、図を作成できません。")
-}
-```
+守備・戦術スタイルの指標については、
 
-最終購入日の年月別にレコード数を集計したところ、2025年1月から7月まではおおむね350～420件で推移し、5月と7月に多かった。一方、8月は約175件と少なかった。ただし、この集計は各月に最終購入日が記録されたレコード数を示すものであり、月ごとの購入総数や利用者の離脱数を直接示すものではない。
-
-## プレイ頻度と課金額の関係
-
-プレイ回数と課金額の分布および関連を確認する。課金額には極端に大きい値があるため、散布図では `log1p` 変換した値も表示する。相関は順位に基づくSpearmanの相関係数を用いる。
-
-```{r}
-cor_data <- main_data[complete.cases(
-  main_data[c("SessionCount", "InAppPurchaseAmount")]
-), ]
-plot(cor_data$SessionCount, log1p(cor_data$InAppPurchaseAmount),
-     pch = 16, col = grDevices::adjustcolor("#4E79A7", alpha.f = 0.35),
-     xlab = "ゲームセッション数（回）",
-     ylab = "課金総額 log(1 + USD)",
-     main = "プレイ回数と課金総額の関係")
-cor.test(cor_data$SessionCount, cor_data$InAppPurchaseAmount,
-         method = "spearman", exact = FALSE)
-```
-
-セッション数と課金総額の関係を散布図で確認したところ、同じセッション数でも課金総額には大きなばらつきが見られ、両者の明確な傾向は視覚的には確認しにくかった。統計的な関連の有無は、Spearmanの順位相関検定の相関係数とp値に基づいて判断した。
-
-セッション数と課金総額の関係をSpearmanの順位相関検定で分析した。その結果、統計的に有意な相関は確認されなかった（ρ = 0.0067、p = 0.7179）。散布図でも、セッション数が多いほど課金総額が一貫して増加する傾向は明確ではなかった。したがって、今回のデータでは、セッション数と課金総額の間に明確な単調な関連があるとはいえない。
+- **クロス数（`crosses`）**が平均18.75本（標準偏差7.91本）、
+- **クリア数（`clearances`）**が平均24.19回（標準偏差9.61回）、
+- **ロングボール本数（`lballs`）**が平均75.83本（標準偏差15.37本）\
+  であった。
 
 ## 前処理パイプライン
 
-本研究では、欠損処理後に `SessionCount` と `InAppPurchaseAmount` の下位25%境界をそれぞれ求め、二値指標と4状態の分類に用いる。分析対象の定義に応じて境界値が異なる場合は、第3章・第4章で明記する。
+本研究では、4リーグのCSVファイルを統合してチーム単位の縦持ちデータに整形したうえで、派生指標（枠内シュート率・1シュートあたりxG）を作成し、探索的データ解析（EDA）と機械学習モデリング・統計検定へと進む。
 
 ```{mermaid}
 %%| label: fig-preprocess
-%%| fig-cap: "データ前処理パイプライン"
+%%| fig-cap: "サッカー試合データの前処理・分析パイプライン"
 flowchart LR
-  A[KaggleのCSVを読み込む] --> B[列名と欠損値を確認]
-  B --> C[数値・日付・カテゴリ列の型を整える]
-  C --> D[プレイ回数と課金額が有効な行を抽出]
-  D --> E[各指標の下位25%境界を算出]
-  E --> F[低プレイ・低課金の4状態を作成]
-  F --> G[ジャンル別構成と感度分析]
+  A[4リーグのCSVを読み込み結合] --> B[列名統一と欠損値の確認]
+  B --> C[1試合をホーム・アウェイ2行に整形]
+  C --> D[支配率の数値化と派生指標の作成]
+  D --> E[支配率と勝率・xGのEDA可視化]
+  E --> F[引き分け除外・訓練75%とテスト25%に分割]
+  F --> G[機械学習予測・オッズ比検定・決定木・リーグ別比較]
 ```

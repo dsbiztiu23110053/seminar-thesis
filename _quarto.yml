@@ -6,7 +6,7 @@ project:
     - css/
 
 book:
-  title: "ゲームに関する研究"
+  title: "サッカーにおいてボール支配率は勝敗をどこまで決めるのか？"
   author: "東京国際大学 商学部 <br>データサイエンスコース<br>小澤 愛生"
   date: today
   chapters:
