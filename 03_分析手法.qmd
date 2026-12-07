@@ -1,5 +1,5 @@
 ---
-title: "データ"
+title: "分析手法"
 execute:
   echo: true
   warning: false
@@ -7,42 +7,42 @@ execute:
 ---
 
 ```{r}
-library(tidyverse)
-library(janitor)
+#library(tidyverse)
+#library(janitor)
 ```
 
 ```{r}
 # 1. 指定されたフォルダパスから「SAMPLE_」で始まるCSVファイル一覧を取得
-data_dir <- "C:/Users/js201/seminar-thesis/soccer"
-csv_files <- list.files(path = data_dir, pattern = "^SAMPLE_.*\\.csv$", full.names = TRUE)
+#data_dir <- "C:/Users/js201/seminar-thesis/soccer"
+#csv_files <- list.files(path = data_dir, pattern = "^SAMPLE_.*\\.csv$", full.names = TRUE)
 
 # ファイルがちゃんと見つかっているかチェック
-print(paste("見つかったファイル数:", length(csv_files)))
+#print(paste("見つかったファイル数:", length(csv_files)))
 ```
 
 ```{r}
 # 2. 4つのCSVを一括読み込み＆結合
-raw_df <- csv_files %>% 
-  set_names(basename(.)) %>% 
-  map_dfr(~ read_csv(.x, show_col_types = FALSE), .id = "source_file") %>% 
-  mutate(
-    league = str_extract(source_file, "(?<=SAMPLE_).*(?=_100_ROWS)")
-  ) %>% 
-  clean_names()
+#raw_df <- csv_files %>% 
+#  set_names(basename(.)) %>% 
+#  map_dfr(~ read_csv(.x, show_col_types = FALSE), .id = "source_file") %>% 
+#  mutate(
+#    league = str_extract(source_file, "(?<=SAMPLE_).*(?=_100_ROWS)")
+#  ) %>% 
+#  clean_names()
 ```
 
 ```{r}
 # 3. 結合結果とカラム名の確認
-glimpse(raw_df)
+#glimpse(raw_df)
 ```
 
+
+## 1.データの読み込みと結合
 ```{r}
 library(tidyverse)
 library(janitor)
 ```
 
-# 1.データの読み込みと結合
-
 ```{r}
 
 data_dir <- "C:/Users/js201/seminar-thesis/soccer"
@@ -57,7 +57,7 @@ raw_df <- csv_files %>%
   clean_names()
 ```
 
-# 2. 分析用データへの整形（1試合＝ホーム・アウェイの2行に変換）
+## 2. 分析用データへの整形（1試合＝ホーム・アウェイの2行に変換）
 
 ```{r}
 team_matches <- raw_df %>% 
@@ -126,7 +126,7 @@ team_matches <- raw_df %>%
 glimpse(team_matches)
 ```
 
-# 3. 探索的データ解析（EDA）：可視化
+## 3. 探索的データ解析（EDA）：可視化
 
 ```{r}
 # 主要変数（ボール支配率・xG）の四分位数と分布確認
@@ -152,7 +152,7 @@ bind_rows(
 )
 ```
 
-## ボール支配率の分布（ヒストグラム）
+### ボール支配率の分布（ヒストグラム）
 
 ```{r}
 # ボール支配率の分布（ヒストグラム）
@@ -172,7 +172,7 @@ ggplot(team_matches, aes(x = possession)) +
 
 1試合の支配率は対戦する2チームで100%を分け合う構造にあるため、データ全体が特定の極端な試合に偏ることなくバランスよく分布していることがわかる。
 
-## リーグ別の単純集計表
+### リーグ別の単純集計表
 
 ```{r}
 # リーグ別の単純集計表
@@ -200,7 +200,7 @@ knitr::kable(league_summary, caption = "欧州4大リーグ別の単純集計表
 
 ※なお、ここでの集計はリーグ全体の単純平均による記述的な比較であり、対戦カード間の戦力差などを統制した因果効果を示すものではない。
 
-## グラフ①：ボール支配率と勝率の非線形関係
+### グラフ①：ボール支配率と勝率の非線形関係
 
 ```{r}
 
@@ -225,7 +225,7 @@ print(p1)
 
 - 支配率が60%を超えたあたりから急激に勝率が跳ね上がる（70%超で勝率60〜80%台）構造になっており、中途半端にボールを持つだけでは勝率が上がらないことがわかる。
 
-## グラフ②：「ボール支配率とゴール期待値（xG）の関係
+### グラフ②：「ボール支配率とゴール期待値（xG）の関係
 
 ```{r}
 # グラフ②：「ボール支配率とゴール期待値（xG）の関係
@@ -251,7 +251,7 @@ print(p2)
 
 - 特に右下の領域（支配率65%〜78%なのにゴール期待率が1.5未満のオレンジ色の点）は、「ボールは支配しているが、相手の守備ブロックを崩せず決定機を作れていない（＝持たされている）試合」の典型例になっている。
 
-## 高ポゼッション基準の感度分析（50% / 55% / 60%）
+### 高ポゼッション基準の感度分析（50% / 55% / 60%）
 
 ```{r}
 #高ポゼッション基準の感度分析（50% / 55% / 60%）
