@@ -5412,16 +5412,9 @@ window.onload = function() {
     <h2 id="toc-title">目次</h2>
    
   <ul class="collapse">
-  <li><a href="#データの読み込みと結合" id="toc-データの読み込みと結合" class="nav-link active" data-scroll-target="#データの読み込みと結合"><span class="header-section-number">4</span> 1.データの読み込みと結合</a></li>
-  <li><a href="#分析用データへの整形1試合ホームアウェイの2行に変換" id="toc-分析用データへの整形1試合ホームアウェイの2行に変換" class="nav-link" data-scroll-target="#分析用データへの整形1試合ホームアウェイの2行に変換"><span class="header-section-number">5</span> 2. 分析用データへの整形（1試合＝ホーム・アウェイの2行に変換）</a></li>
-  <li><a href="#探索的データ解析eda可視化" id="toc-探索的データ解析eda可視化" class="nav-link" data-scroll-target="#探索的データ解析eda可視化"><span class="header-section-number">6</span> 3. 探索的データ解析（EDA）：可視化</a>
-  <ul class="collapse">
-  <li><a href="#ボール支配率の分布ヒストグラム" id="toc-ボール支配率の分布ヒストグラム" class="nav-link" data-scroll-target="#ボール支配率の分布ヒストグラム"><span class="header-section-number">6.1</span> ボール支配率の分布（ヒストグラム）</a></li>
-  <li><a href="#リーグ別の単純集計表" id="toc-リーグ別の単純集計表" class="nav-link" data-scroll-target="#リーグ別の単純集計表"><span class="header-section-number">6.2</span> リーグ別の単純集計表</a></li>
-  <li><a href="#グラフ①ボール支配率と勝率の非線形関係" id="toc-グラフ①ボール支配率と勝率の非線形関係" class="nav-link" data-scroll-target="#グラフ①ボール支配率と勝率の非線形関係"><span class="header-section-number">6.3</span> グラフ①：ボール支配率と勝率の非線形関係</a></li>
-  <li><a href="#グラフ②ボール支配率とゴール期待値xgの関係" id="toc-グラフ②ボール支配率とゴール期待値xgの関係" class="nav-link" data-scroll-target="#グラフ②ボール支配率とゴール期待値xgの関係"><span class="header-section-number">6.4</span> グラフ②：「ボール支配率とゴール期待値（xG）の関係</a></li>
-  <li><a href="#高ポゼッション基準の感度分析50-55-60" id="toc-高ポゼッション基準の感度分析50-55-60" class="nav-link" data-scroll-target="#高ポゼッション基準の感度分析50-55-60"><span class="header-section-number">6.5</span> 高ポゼッション基準の感度分析（50% / 55% / 60%）</a></li>
-  </ul></li>
+  <li><a href="#データの読み込みと結合" id="toc-データの読み込みと結合" class="nav-link active" data-scroll-target="#データの読み込みと結合"><span class="header-section-number">3.1</span> 1.データの読み込みと結合</a></li>
+  <li><a href="#分析用データへの整形1試合ホームアウェイの2行に変換" id="toc-分析用データへの整形1試合ホームアウェイの2行に変換" class="nav-link" data-scroll-target="#分析用データへの整形1試合ホームアウェイの2行に変換"><span class="header-section-number">3.2</span> 2. 分析用データへの整形（1試合＝ホーム・アウェイの2行に変換）</a></li>
+  <li><a href="#探索的データ解析eda可視化" id="toc-探索的データ解析eda可視化" class="nav-link" data-scroll-target="#探索的データ解析eda可視化"><span class="header-section-number">3.3</span> 3. 探索的データ解析（EDA）：可視化</a></li>
   </ul>
 </nav>
     </div>
@@ -5450,197 +5443,135 @@ window.onload = function() {
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(janitor)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">#library(tidyverse)</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co">#library(janitor)</span></span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. 指定されたフォルダパスから「SAMPLE_」で始まるCSVファイル一覧を取得</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>data_dir <span class="ot">&lt;-</span> <span class="st">"C:/Users/js201/seminar-thesis/soccer"</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>csv_files <span class="ot">&lt;-</span> <span class="fu">list.files</span>(<span class="at">path =</span> data_dir, <span class="at">pattern =</span> <span class="st">"^SAMPLE_.*</span><span class="sc">\\</span><span class="st">.csv$"</span>, <span class="at">full.names =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co">#data_dir &lt;- "C:/Users/js201/seminar-thesis/soccer"</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">#csv_files &lt;- list.files(path = data_dir, pattern = "^SAMPLE_.*\\.csv$", full.names = TRUE)</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="co"># ファイルがちゃんと見つかっているかチェック</span></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(<span class="fu">paste</span>(<span class="st">"見つかったファイル数:"</span>, <span class="fu">length</span>(csv_files)))</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>[1] "見つかったファイル数: 4"</code></pre>
-</div>
-</div>
-<div class="cell">
-<details class="code-fold">
-<summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. 4つのCSVを一括読み込み＆結合</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>raw_df <span class="ot">&lt;-</span> csv_files <span class="sc">%&gt;%</span> </span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set_names</span>(<span class="fu">basename</span>(.)) <span class="sc">%&gt;%</span> </span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">map_dfr</span>(<span class="sc">~</span> <span class="fu">read_csv</span>(.x, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>), <span class="at">.id =</span> <span class="st">"source_file"</span>) <span class="sc">%&gt;%</span> </span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">league =</span> <span class="fu">str_extract</span>(source_file, <span class="st">"(?&lt;=SAMPLE_).*(?=_100_ROWS)"</span>)</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span> </span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">clean_names</span>()</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="co">#print(paste("見つかったファイル数:", length(csv_files)))</span></span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. 結合結果とカラム名の確認</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(raw_df)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. 4つのCSVを一括読み込み＆結合</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co">#raw_df &lt;- csv_files %&gt;% </span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">#  set_names(basename(.)) %&gt;% </span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">#  map_dfr(~ read_csv(.x, show_col_types = FALSE), .id = "source_file") %&gt;% </span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co">#  mutate(</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co">#    league = str_extract(source_file, "(?&lt;=SAMPLE_).*(?=_100_ROWS)")</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co">#  ) %&gt;% </span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co">#  clean_names()</span></span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="cell-output cell-output-stdout">
-<pre><code>Rows: 400
-Columns: 55
-$ source_file           &lt;chr&gt; "SAMPLE_LaLiga_100_ROWS.csv", "SAMPLE_LaLiga_100…
-$ date                  &lt;chr&gt; "Friday August 18, 2017", "Friday August 18, 201…
-$ match                 &lt;chr&gt; "Leganés-Alavés", "Valencia-Las Palmas", "Celta …
-$ home_team             &lt;chr&gt; "Leganés", "Valencia", "Celta Vigo", "Girona", "…
-$ away_team             &lt;chr&gt; "Alavés", "Las Palmas", "Real Sociedad", "Atléti…
-$ result                &lt;chr&gt; "H", "H", "A", "D", "D", "D", "H", "A", "H", "A"…
-$ home_goals            &lt;dbl&gt; 1, 1, 2, 2, 1, 0, 2, 0, 1, 0, 3, 2, 0, 2, 1, 1, …
-$ away_goals            &lt;dbl&gt; 0, 0, 3, 2, 1, 0, 0, 3, 0, 1, 0, 1, 2, 2, 0, 5, …
-$ home_possession       &lt;chr&gt; "53%", "47%", "53%", "52%", "62%", "64%", "61%",…
-$ away_possession       &lt;chr&gt; "47%", "53%", "47%", "48%", "38%", "36%", "39%",…
-$ home_accuracy         &lt;dbl&gt; 0.68, 0.81, 0.80, 0.81, 0.80, 0.77, 0.87, 0.75, …
-$ away_accuracy         &lt;dbl&gt; 0.65, 0.83, 0.79, 0.76, 0.70, 0.63, 0.84, 0.87, …
-$ home_passes_completed &lt;dbl&gt; 292, 387, 399, 400, 540, 451, 608, 246, 268, 381…
-$ away_passes_completed &lt;dbl&gt; 252, 440, 346, 347, 291, 207, 379, 596, 406, 286…
-$ home_passes_attempted &lt;dbl&gt; 432, 480, 497, 495, 671, 582, 696, 329, 372, 509…
-$ away_passes_attempted &lt;dbl&gt; 385, 532, 439, 455, 413, 331, 453, 688, 505, 426…
-$ home_shots            &lt;dbl&gt; 14, 22, 16, 13, 9, 13, 15, 11, 13, 10, 15, 10, 1…
-$ away_shots            &lt;dbl&gt; 8, 5, 12, 9, 9, 8, 3, 16, 8, 13, 6, 9, 22, 11, 7…
-$ home_shots_target     &lt;dbl&gt; 3, 6, 5, 6, 4, 2, 2, 4, 2, 4, 9, 3, 2, 4, 4, 3, …
-$ away_shots_target     &lt;dbl&gt; 4, 4, 5, 3, 6, 2, 0, 8, 1, 6, 1, 1, 10, 4, 2, 6,…
-$ home_saves            &lt;chr&gt; "4 of 4&nbsp;—100%", "4 of 4&nbsp;—100%", "3 of 5&nbsp;—60%", "…
-$ away_saves            &lt;chr&gt; "66%—&nbsp;2 of 3", "83%—&nbsp;5 of 6", "60%—&nbsp;3 of 5", "66…
-$ home_yellow           &lt;dbl&gt; 0, 3, 3, 2, 2, 1, 2, 5, 1, 2, 2, 2, 2, 2, 3, 4, …
-$ away_yellow           &lt;dbl&gt; 1, 3, 1, 4, 4, 5, 1, 3, 3, 3, 2, 2, 3, 2, 4, 1, …
-$ home_red              &lt;dbl&gt; 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
-$ away_red              &lt;dbl&gt; 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
-$ home_fouls            &lt;dbl&gt; 17, 25, 12, 15, 14, 16, 16, 16, 18, 16, 12, 13, …
-$ away_fouls            &lt;dbl&gt; 17, 13, 11, 15, 12, 15, 15, 12, 14, 15, 22, 9, 1…
-$ home_corners          &lt;dbl&gt; 4, 5, 5, 6, 7, 7, 8, 4, 11, 3, 9, 4, 1, 6, 2, 4,…
-$ away_corners          &lt;dbl&gt; 2, 2, 4, 0, 3, 6, 0, 4, 6, 7, 4, 6, 14, 5, 3, 2,…
-$ home_crosses          &lt;dbl&gt; 12, 15, 14, 33, 20, 26, 10, 17, 29, 18, 27, 19, …
-$ away_crosses          &lt;dbl&gt; 10, 8, 16, 8, 14, 14, 1, 18, 13, 31, 16, 18, 18,…
-$ home_touches          &lt;dbl&gt; 550, 580, 585, 603, 771, 684, 778, 440, 475, 623…
-$ away_touches          &lt;dbl&gt; 503, 628, 536, 543, 524, 452, 559, 784, 603, 525…
-$ home_tackles          &lt;dbl&gt; 23, 16, 11, 12, 17, 18, 15, 16, 7, 15, 11, 18, 2…
-$ away_tackles          &lt;dbl&gt; 19, 17, 17, 16, 16, 24, 18, 20, 24, 14, 16, 12, …
-$ home_interceptions    &lt;dbl&gt; 14, 15, 11, 12, 12, 18, 12, 25, 16, 21, 10, 12, …
-$ away_interceptions    &lt;dbl&gt; 14, 15, 8, 6, 19, 21, 18, 18, 7, 16, 14, 5, 8, 1…
-$ home_aerials          &lt;dbl&gt; 30, 8, 11, 18, 18, 27, 3, 8, 14, 14, 19, 14, 8, …
-$ away_aerials          &lt;dbl&gt; 16, 6, 12, 20, 12, 12, 5, 9, 17, 24, 15, 16, 6, …
-$ home_clearances       &lt;dbl&gt; 20, 16, 15, 34, 22, 18, 2, 22, 15, 38, 19, 22, 3…
-$ away_clearances       &lt;dbl&gt; 17, 10, 18, 32, 27, 30, 24, 11, 33, 20, 23, 12, …
-$ home_offsides         &lt;dbl&gt; 3, 2, 3, 0, 6, 1, 2, 2, 2, 2, 2, 1, 1, 0, 3, 2, …
-$ away_offsides         &lt;dbl&gt; 0, 1, 1, 2, 0, 1, 1, 2, 1, 5, 2, 2, 0, 7, 1, 0, …
-$ home_g_kicks          &lt;dbl&gt; 5, 2, 6, 6, 6, 4, 6, 5, 4, 8, 5, 9, 5, 4, 9, 7, …
-$ away_g_kicks          &lt;dbl&gt; 7, 10, 6, 10, 6, 13, 10, 8, 13, 4, 8, 13, 4, 18,…
-$ home_throws           &lt;dbl&gt; 30, 12, 24, 14, 23, 19, 17, 16, 22, 26, 20, 17, …
-$ away_throws           &lt;dbl&gt; 25, 15, 16, 19, 19, 12, 15, 19, 17, 28, 21, 20, …
-$ home_lballs           &lt;dbl&gt; 87, 57, 81, 109, 86, 100, 51, 75, 69, 86, 84, 82…
-$ away_lballs           &lt;dbl&gt; 84, 61, 81, 68, 79, 72, 63, 59, 63, 98, 44, 67, …
-$ home_xg               &lt;dbl&gt; 1.3, 1.4, 1.8, 2.2, 2.4, 1.2, 1.1, 1.7, 1.4, 0.9…
-$ away_xg               &lt;dbl&gt; 1.1, 0.2, 2.1, 0.7, 1.3, 0.5, 0.1, 2.1, 0.5, 1.4…
-$ home_players          &lt;chr&gt; "['Miguel Ángel Guerrero', 'Alexander', 'Omar Ra…
-$ away_players          &lt;chr&gt; "['Christian Santos', 'Rubén Sobrino', 'Óscar Ro…
-$ league                &lt;chr&gt; "LaLiga", "LaLiga", "LaLiga", "LaLiga", "LaLiga"…</code></pre>
-</div>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(janitor)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. 結合結果とカラム名の確認</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co">#glimpse(raw_df)</span></span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<section id="データの読み込みと結合" class="level1" data-number="4">
-<h1 data-number="4"><span class="header-section-number">4</span> 1.データの読み込みと結合</h1>
+<section id="データの読み込みと結合" class="level2" data-number="3.1">
+<h2 data-number="3.1" class="anchored" data-anchor-id="データの読み込みと結合"><span class="header-section-number">3.1</span> 1.データの読み込みと結合</h2>
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>data_dir <span class="ot">&lt;-</span> <span class="st">"C:/Users/js201/seminar-thesis/soccer"</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>csv_files <span class="ot">&lt;-</span> <span class="fu">list.files</span>(<span class="at">path =</span> data_dir, <span class="at">pattern =</span> <span class="st">"^SAMPLE_.*</span><span class="sc">\\</span><span class="st">.csv$"</span>, <span class="at">full.names =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>raw_df <span class="ot">&lt;-</span> csv_files <span class="sc">%&gt;%</span> </span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set_names</span>(<span class="fu">basename</span>(.)) <span class="sc">%&gt;%</span> </span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">map_dfr</span>(<span class="sc">~</span> <span class="fu">read_csv</span>(.x, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>), <span class="at">.id =</span> <span class="st">"source_file"</span>) <span class="sc">%&gt;%</span> </span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">league =</span> <span class="fu">str_extract</span>(source_file, <span class="st">"(?&lt;=SAMPLE_).*(?=_100_ROWS)"</span>)</span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span> </span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">clean_names</span>()</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(janitor)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>コード</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>data_dir <span class="ot">&lt;-</span> <span class="st">"C:/Users/js201/seminar-thesis/soccer"</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>csv_files <span class="ot">&lt;-</span> <span class="fu">list.files</span>(<span class="at">path =</span> data_dir, <span class="at">pattern =</span> <span class="st">"^SAMPLE_.*</span><span class="sc">\\</span><span class="st">.csv$"</span>, <span class="at">full.names =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>raw_df <span class="ot">&lt;-</span> csv_files <span class="sc">%&gt;%</span> </span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set_names</span>(<span class="fu">basename</span>(.)) <span class="sc">%&gt;%</span> </span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">map_dfr</span>(<span class="sc">~</span> <span class="fu">read_csv</span>(.x, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>), <span class="at">.id =</span> <span class="st">"source_file"</span>) <span class="sc">%&gt;%</span> </span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">league =</span> <span class="fu">str_extract</span>(source_file, <span class="st">"(?&lt;=SAMPLE_).*(?=_100_ROWS)"</span>)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span> </span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">clean_names</span>()</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
-<section id="分析用データへの整形1試合ホームアウェイの2行に変換" class="level1" data-number="5">
-<h1 data-number="5"><span class="header-section-number">5</span> 2. 分析用データへの整形（1試合＝ホーム・アウェイの2行に変換）</h1>
+<section id="分析用データへの整形1試合ホームアウェイの2行に変換" class="level2" data-number="3.2">
+<h2 data-number="3.2" class="anchored" data-anchor-id="分析用データへの整形1試合ホームアウェイの2行に変換"><span class="header-section-number">3.2</span> 2. 分析用データへの整形（1試合＝ホーム・アウェイの2行に変換）</h2>
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>team_matches <span class="ot">&lt;-</span> raw_df <span class="sc">%&gt;%</span> </span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">match_id =</span> <span class="fu">row_number</span>()) <span class="sc">%&gt;%</span> </span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="co"># ホーム視点</span></span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    match_id,</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    league,</span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">venue =</span> <span class="st">"Home"</span>,</span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">team =</span> home_team,</span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">opp_team =</span> away_team,</span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">goals =</span> home_goals,</span>
-<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">opp_goals =</span> away_goals,</span>
-<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">possession =</span> <span class="fu">parse_number</span>(home_possession), <span class="co"># "53%" -&gt; 53 に数値化</span></span>
-<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">accuracy =</span> home_accuracy,</span>
-<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">passes_completed =</span> home_passes_completed,</span>
-<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">shots =</span> home_shots,</span>
-<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">shots_target =</span> home_shots_target,</span>
-<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">xg =</span> home_xg,</span>
-<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">crosses =</span> home_crosses,</span>
-<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>    <span class="at">touches =</span> home_touches,</span>
-<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>    <span class="at">tackles =</span> home_tackles,</span>
-<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>    <span class="at">interceptions =</span> home_interceptions,</span>
-<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">clearances =</span> home_clearances,</span>
-<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">lballs =</span> home_lballs</span>
-<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span> </span>
-<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">bind_rows</span>(</span>
-<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>    <span class="co"># アウェイ視点</span></span>
-<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>    raw_df <span class="sc">%&gt;%</span> </span>
-<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">match_id =</span> <span class="fu">row_number</span>()) <span class="sc">%&gt;%</span> </span>
-<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a>      <span class="fu">transmute</span>(</span>
-<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>        match_id,</span>
-<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>        league,</span>
-<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a>        <span class="at">venue =</span> <span class="st">"Away"</span>,</span>
-<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>        <span class="at">team =</span> away_team,</span>
-<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a>        <span class="at">opp_team =</span> home_team,</span>
-<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>        <span class="at">goals =</span> away_goals,</span>
-<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a>        <span class="at">opp_goals =</span> home_goals,</span>
-<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a>        <span class="at">possession =</span> <span class="fu">parse_number</span>(away_possession), <span class="co"># "47%" -&gt; 47 に数値化</span></span>
-<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a>        <span class="at">accuracy =</span> away_accuracy,</span>
-<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a>        <span class="at">passes_completed =</span> away_passes_completed,</span>
-<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a>        <span class="at">shots =</span> away_shots,</span>
-<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a>        <span class="at">shots_target =</span> away_shots_target,</span>
-<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a>        <span class="at">xg =</span> away_xg,</span>
-<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a>        <span class="at">crosses =</span> away_crosses,</span>
-<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a>        <span class="at">touches =</span> away_touches,</span>
-<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a>        <span class="at">tackles =</span> away_tackles,</span>
-<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a>        <span class="at">interceptions =</span> away_interceptions,</span>
-<span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a>        <span class="at">clearances =</span> away_clearances,</span>
-<span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a>        <span class="at">lballs =</span> away_lballs</span>
-<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a>      )</span>
-<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span> </span>
-<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a>  <span class="co"># 目的変数（勝敗）と派生指標の作成</span></span>
-<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a>    <span class="at">result =</span> <span class="fu">case_when</span>(</span>
-<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a>      goals <span class="sc">&gt;</span> opp_goals <span class="sc">~</span> <span class="st">"Win"</span>,</span>
-<span id="cb9-55"><a href="#cb9-55" aria-hidden="true" tabindex="-1"></a>      goals <span class="sc">==</span> opp_goals <span class="sc">~</span> <span class="st">"Draw"</span>,</span>
-<span id="cb9-56"><a href="#cb9-56" aria-hidden="true" tabindex="-1"></a>      goals <span class="sc">&lt;</span> opp_goals <span class="sc">~</span> <span class="st">"Loss"</span></span>
-<span id="cb9-57"><a href="#cb9-57" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">%&gt;%</span> <span class="fu">factor</span>(<span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Win"</span>, <span class="st">"Draw"</span>, <span class="st">"Loss"</span>)),</span>
-<span id="cb9-58"><a href="#cb9-58" aria-hidden="true" tabindex="-1"></a>    <span class="at">is_win =</span> <span class="fu">if_else</span>(goals <span class="sc">&gt;</span> opp_goals, <span class="dv">1</span>, <span class="dv">0</span>),</span>
-<span id="cb9-59"><a href="#cb9-59" aria-hidden="true" tabindex="-1"></a>    <span class="at">shot_target_rate =</span> <span class="fu">if_else</span>(shots <span class="sc">&gt;</span> <span class="dv">0</span>, shots_target <span class="sc">/</span> shots, <span class="dv">0</span>), <span class="co"># 枠内シュート率</span></span>
-<span id="cb9-60"><a href="#cb9-60" aria-hidden="true" tabindex="-1"></a>    <span class="at">xg_per_shot =</span> <span class="fu">if_else</span>(shots <span class="sc">&gt;</span> <span class="dv">0</span>, xg <span class="sc">/</span> shots, <span class="dv">0</span>)                  <span class="co"># 1シュートあたりの決定機度</span></span>
-<span id="cb9-61"><a href="#cb9-61" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb9-62"><a href="#cb9-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-63"><a href="#cb9-63" aria-hidden="true" tabindex="-1"></a><span class="co"># 整形後のデータ確認（800行になっているはず）</span></span>
-<span id="cb9-64"><a href="#cb9-64" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(team_matches)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>team_matches <span class="ot">&lt;-</span> raw_df <span class="sc">%&gt;%</span> </span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">match_id =</span> <span class="fu">row_number</span>()) <span class="sc">%&gt;%</span> </span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="co"># ホーム視点</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    match_id,</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    league,</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">venue =</span> <span class="st">"Home"</span>,</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">team =</span> home_team,</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">opp_team =</span> away_team,</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">goals =</span> home_goals,</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">opp_goals =</span> away_goals,</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">possession =</span> <span class="fu">parse_number</span>(home_possession), <span class="co"># "53%" -&gt; 53 に数値化</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">accuracy =</span> home_accuracy,</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">passes_completed =</span> home_passes_completed,</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">shots =</span> home_shots,</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">shots_target =</span> home_shots_target,</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">xg =</span> home_xg,</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">crosses =</span> home_crosses,</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>    <span class="at">touches =</span> home_touches,</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>    <span class="at">tackles =</span> home_tackles,</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>    <span class="at">interceptions =</span> home_interceptions,</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">clearances =</span> home_clearances,</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">lballs =</span> home_lballs</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span> </span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">bind_rows</span>(</span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>    <span class="co"># アウェイ視点</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>    raw_df <span class="sc">%&gt;%</span> </span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">match_id =</span> <span class="fu">row_number</span>()) <span class="sc">%&gt;%</span> </span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>      <span class="fu">transmute</span>(</span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>        match_id,</span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>        league,</span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>        <span class="at">venue =</span> <span class="st">"Away"</span>,</span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>        <span class="at">team =</span> away_team,</span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>        <span class="at">opp_team =</span> home_team,</span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>        <span class="at">goals =</span> away_goals,</span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>        <span class="at">opp_goals =</span> home_goals,</span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>        <span class="at">possession =</span> <span class="fu">parse_number</span>(away_possession), <span class="co"># "47%" -&gt; 47 に数値化</span></span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>        <span class="at">accuracy =</span> away_accuracy,</span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>        <span class="at">passes_completed =</span> away_passes_completed,</span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>        <span class="at">shots =</span> away_shots,</span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>        <span class="at">shots_target =</span> away_shots_target,</span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a>        <span class="at">xg =</span> away_xg,</span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>        <span class="at">crosses =</span> away_crosses,</span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a>        <span class="at">touches =</span> away_touches,</span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>        <span class="at">tackles =</span> away_tackles,</span>
+<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a>        <span class="at">interceptions =</span> away_interceptions,</span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>        <span class="at">clearances =</span> away_clearances,</span>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a>        <span class="at">lballs =</span> away_lballs</span>
+<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>      )</span>
+<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span> </span>
+<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a>  <span class="co"># 目的変数（勝敗）と派生指標の作成</span></span>
+<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a>    <span class="at">result =</span> <span class="fu">case_when</span>(</span>
+<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a>      goals <span class="sc">&gt;</span> opp_goals <span class="sc">~</span> <span class="st">"Win"</span>,</span>
+<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a>      goals <span class="sc">==</span> opp_goals <span class="sc">~</span> <span class="st">"Draw"</span>,</span>
+<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a>      goals <span class="sc">&lt;</span> opp_goals <span class="sc">~</span> <span class="st">"Loss"</span></span>
+<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">%&gt;%</span> <span class="fu">factor</span>(<span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Win"</span>, <span class="st">"Draw"</span>, <span class="st">"Loss"</span>)),</span>
+<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a>    <span class="at">is_win =</span> <span class="fu">if_else</span>(goals <span class="sc">&gt;</span> opp_goals, <span class="dv">1</span>, <span class="dv">0</span>),</span>
+<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>    <span class="at">shot_target_rate =</span> <span class="fu">if_else</span>(shots <span class="sc">&gt;</span> <span class="dv">0</span>, shots_target <span class="sc">/</span> shots, <span class="dv">0</span>), <span class="co"># 枠内シュート率</span></span>
+<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a>    <span class="at">xg_per_shot =</span> <span class="fu">if_else</span>(shots <span class="sc">&gt;</span> <span class="dv">0</span>, xg <span class="sc">/</span> shots, <span class="dv">0</span>)                  <span class="co"># 1シュートあたりの決定機度</span></span>
+<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb7-62"><a href="#cb7-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-63"><a href="#cb7-63" aria-hidden="true" tabindex="-1"></a><span class="co"># 整形後のデータ確認（800行になっているはず）</span></span>
+<span id="cb7-64"><a href="#cb7-64" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(team_matches)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>Rows: 800
@@ -5671,32 +5602,32 @@ $ xg_per_shot      &lt;dbl&gt; 0.09285714, 0.06363636, 0.11250000, 0.16923077, 0
 </div>
 </div>
 </section>
-<section id="探索的データ解析eda可視化" class="level1" data-number="6">
-<h1 data-number="6"><span class="header-section-number">6</span> 3. 探索的データ解析（EDA）：可視化</h1>
+<section id="探索的データ解析eda可視化" class="level2" data-number="3.3">
+<h2 data-number="3.3" class="anchored" data-anchor-id="探索的データ解析eda可視化"><span class="header-section-number">3.3</span> 3. 探索的データ解析（EDA）：可視化</h2>
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 主要変数（ボール支配率・xG）の四分位数と分布確認</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>make_summary <span class="ot">&lt;-</span> <span class="cf">function</span>(x, variable_name) {</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  result <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    変数 <span class="ot">=</span> variable_name,</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    有効件数 <span class="ot">=</span> <span class="fu">length</span>(x),</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    平均 <span class="ot">=</span> <span class="fu">mean</span>(x, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    標準偏差 <span class="ot">=</span> <span class="fu">sd</span>(x, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    第1四分位数 <span class="ot">=</span> <span class="fu">unname</span>(<span class="fu">quantile</span>(x, <span class="fl">0.25</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)),</span>
-<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    中央値 <span class="ot">=</span> <span class="fu">median</span>(x, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    第3四分位数 <span class="ot">=</span> <span class="fu">unname</span>(<span class="fu">quantile</span>(x, <span class="fl">0.75</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)),</span>
-<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    最小値 <span class="ot">=</span> <span class="fu">min</span>(x, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    最大値 <span class="ot">=</span> <span class="fu">max</span>(x, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>  result[, <span class="sc">-</span><span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">lapply</span>(result[, <span class="sc">-</span><span class="dv">1</span>], round, <span class="dv">2</span>)</span>
-<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>  result</span>
-<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_rows</span>(</span>
-<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">make_summary</span>(team_matches<span class="sc">$</span>possession, <span class="st">"possession (%)"</span>),</span>
-<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">make_summary</span>(team_matches<span class="sc">$</span>xg, <span class="st">"xg"</span>)</span>
-<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 主要変数（ボール支配率・xG）の四分位数と分布確認</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>make_summary <span class="ot">&lt;-</span> <span class="cf">function</span>(x, variable_name) {</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  result <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    変数 <span class="ot">=</span> variable_name,</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    有効件数 <span class="ot">=</span> <span class="fu">length</span>(x),</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    平均 <span class="ot">=</span> <span class="fu">mean</span>(x, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    標準偏差 <span class="ot">=</span> <span class="fu">sd</span>(x, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    第1四分位数 <span class="ot">=</span> <span class="fu">unname</span>(<span class="fu">quantile</span>(x, <span class="fl">0.25</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)),</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    中央値 <span class="ot">=</span> <span class="fu">median</span>(x, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    第3四分位数 <span class="ot">=</span> <span class="fu">unname</span>(<span class="fu">quantile</span>(x, <span class="fl">0.75</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)),</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    最小値 <span class="ot">=</span> <span class="fu">min</span>(x, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    最大値 <span class="ot">=</span> <span class="fu">max</span>(x, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>  result[, <span class="sc">-</span><span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">lapply</span>(result[, <span class="sc">-</span><span class="dv">1</span>], round, <span class="dv">2</span>)</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>  result</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_rows</span>(</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">make_summary</span>(team_matches<span class="sc">$</span>possession, <span class="st">"possession (%)"</span>),</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">make_summary</span>(team_matches<span class="sc">$</span>xg, <span class="st">"xg"</span>)</span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div data-pagedtable="false">
@@ -5706,20 +5637,20 @@ $ xg_per_shot      &lt;dbl&gt; 0.09285714, 0.06363636, 0.11250000, 0.16923077, 0
 </div>
 </div>
 </div>
-<section id="ボール支配率の分布ヒストグラム" class="level2" data-number="6.1">
-<h2 data-number="6.1" class="anchored" data-anchor-id="ボール支配率の分布ヒストグラム"><span class="header-section-number">6.1</span> ボール支配率の分布（ヒストグラム）</h2>
+<section id="ボール支配率の分布ヒストグラム" class="level3">
+<h3 class="anchored" data-anchor-id="ボール支配率の分布ヒストグラム">ボール支配率の分布（ヒストグラム）</h3>
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ボール支配率の分布（ヒストグラム）</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(team_matches, <span class="fu">aes</span>(<span class="at">x =</span> possession)) <span class="sc">+</span></span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_histogram</span>(<span class="at">binwidth =</span> <span class="dv">5</span>, <span class="at">fill =</span> <span class="st">"#4E79A7"</span>, <span class="at">color =</span> <span class="st">"white"</span>) <span class="sc">+</span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"ボール支配率の分布（全800チーム試合）"</span>,</span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"ボール支配率 (%)"</span>,</span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"チーム試合数"</span></span>
-<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
-<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">13</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ボール支配率の分布（ヒストグラム）</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(team_matches, <span class="fu">aes</span>(<span class="at">x =</span> possession)) <span class="sc">+</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_histogram</span>(<span class="at">binwidth =</span> <span class="dv">5</span>, <span class="at">fill =</span> <span class="st">"#4E79A7"</span>, <span class="at">color =</span> <span class="st">"white"</span>) <span class="sc">+</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"ボール支配率の分布（全800チーム試合）"</span>,</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"ボール支配率 (%)"</span>,</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"チーム試合数"</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">13</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div>
@@ -5733,25 +5664,25 @@ $ xg_per_shot      &lt;dbl&gt; 0.09285714, 0.06363636, 0.11250000, 0.16923077, 0
 <p>具体的には、支配率40%〜60%の区間（1ビン幅5%で40%・45%・50%・55%・60%付近）に大半の試合が集中しており、極端に支配率が高い（75%以上）または低い（25%以下）ワンサイドゲームは全体のごく一部に限られている。</p>
 <p>1試合の支配率は対戦する2チームで100%を分け合う構造にあるため、データ全体が特定の極端な試合に偏ることなくバランスよく分布していることがわかる。</p>
 </section>
-<section id="リーグ別の単純集計表" class="level2" data-number="6.2">
-<h2 data-number="6.2" class="anchored" data-anchor-id="リーグ別の単純集計表"><span class="header-section-number">6.2</span> リーグ別の単純集計表</h2>
+<section id="リーグ別の単純集計表" class="level3">
+<h3 class="anchored" data-anchor-id="リーグ別の単純集計表">リーグ別の単純集計表</h3>
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># リーグ別の単純集計表</span></span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>league_summary <span class="ot">&lt;-</span> team_matches <span class="sc">%&gt;%</span> </span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(league) <span class="sc">%&gt;%</span> </span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    チーム試合数 <span class="ot">=</span> <span class="fu">n</span>(),</span>
-<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    勝利数 <span class="ot">=</span> <span class="fu">sum</span>(is_win <span class="sc">==</span> <span class="dv">1</span>),</span>
-<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">勝率 (%)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(is_win <span class="sc">==</span> <span class="dv">1</span>) <span class="sc">*</span> <span class="dv">100</span>, <span class="dv">1</span>),</span>
-<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    平均支配率 <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(possession), <span class="dv">2</span>),</span>
-<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    平均ゴール期待率 <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(xg), <span class="dv">2</span>),</span>
-<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    平均枠内シュート率 <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(shot_target_rate), <span class="dv">2</span>),</span>
-<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>    平均クリア数 <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(clearances), <span class="dv">2</span>)</span>
-<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(league_summary, <span class="at">caption =</span> <span class="st">"欧州4大リーグ別の単純集計表"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># リーグ別の単純集計表</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>league_summary <span class="ot">&lt;-</span> team_matches <span class="sc">%&gt;%</span> </span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(league) <span class="sc">%&gt;%</span> </span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    チーム試合数 <span class="ot">=</span> <span class="fu">n</span>(),</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    勝利数 <span class="ot">=</span> <span class="fu">sum</span>(is_win <span class="sc">==</span> <span class="dv">1</span>),</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">勝率 (%)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(is_win <span class="sc">==</span> <span class="dv">1</span>) <span class="sc">*</span> <span class="dv">100</span>, <span class="dv">1</span>),</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    平均支配率 <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(possession), <span class="dv">2</span>),</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    平均ゴール期待率 <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(xg), <span class="dv">2</span>),</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    平均枠内シュート率 <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(shot_target_rate), <span class="dv">2</span>),</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    平均クリア数 <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(clearances), <span class="dv">2</span>)</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(league_summary, <span class="at">caption =</span> <span class="st">"欧州4大リーグ別の単純集計表"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
@@ -5832,25 +5763,25 @@ $ xg_per_shot      &lt;dbl&gt; 0.09285714, 0.06363636, 0.11250000, 0.16923077, 0
 </ul>
 <p>※なお、ここでの集計はリーグ全体の単純平均による記述的な比較であり、対戦カード間の戦力差などを統制した因果効果を示すものではない。</p>
 </section>
-<section id="グラフ①ボール支配率と勝率の非線形関係" class="level2" data-number="6.3">
-<h2 data-number="6.3" class="anchored" data-anchor-id="グラフ①ボール支配率と勝率の非線形関係"><span class="header-section-number">6.3</span> グラフ①：ボール支配率と勝率の非線形関係</h2>
+<section id="グラフ①ボール支配率と勝率の非線形関係" class="level3">
+<h3 class="anchored" data-anchor-id="グラフ①ボール支配率と勝率の非線形関係">グラフ①：ボール支配率と勝率の非線形関係</h3>
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># グラフ①：ボール支配率と勝率の非線形関係</span></span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>p1 <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(team_matches, <span class="fu">aes</span>(<span class="at">x =</span> possession, <span class="at">y =</span> is_win)) <span class="sc">+</span></span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_smooth</span>(<span class="at">method =</span> <span class="st">"loess"</span>, <span class="at">color =</span> <span class="st">"#1b9e77"</span>, <span class="at">fill =</span> <span class="st">"#1b9e77"</span>, <span class="at">alpha =</span> <span class="fl">0.2</span>) <span class="sc">+</span></span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> <span class="fu">mean</span>(team_matches<span class="sc">$</span>is_win), <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">color =</span> <span class="st">"gray40"</span>) <span class="sc">+</span></span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">percent_format</span>()) <span class="sc">+</span></span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
-<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"ボール支配率と勝率の関係（欧州4大リーグ・計800チーム試合）"</span>,</span>
-<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"点線は全体の平均勝率（約37.5%）"</span>,</span>
-<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"ボール支配率 (%)"</span>,</span>
-<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"勝率"</span></span>
-<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
-<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">13</span>)</span>
-<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(p1)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># グラフ①：ボール支配率と勝率の非線形関係</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>p1 <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(team_matches, <span class="fu">aes</span>(<span class="at">x =</span> possession, <span class="at">y =</span> is_win)) <span class="sc">+</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_smooth</span>(<span class="at">method =</span> <span class="st">"loess"</span>, <span class="at">color =</span> <span class="st">"#1b9e77"</span>, <span class="at">fill =</span> <span class="st">"#1b9e77"</span>, <span class="at">alpha =</span> <span class="fl">0.2</span>) <span class="sc">+</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> <span class="fu">mean</span>(team_matches<span class="sc">$</span>is_win), <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">color =</span> <span class="st">"gray40"</span>) <span class="sc">+</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">percent_format</span>()) <span class="sc">+</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"ボール支配率と勝率の関係（欧州4大リーグ・計800チーム試合）"</span>,</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"点線は全体の平均勝率（約37.5%）"</span>,</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"ボール支配率 (%)"</span>,</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"勝率"</span></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">13</span>)</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(p1)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div>
@@ -5865,28 +5796,28 @@ $ xg_per_shot      &lt;dbl&gt; 0.09285714, 0.06363636, 0.11250000, 0.16923077, 0
 <li><p>支配率が60%を超えたあたりから急激に勝率が跳ね上がる（70%超で勝率60〜80%台）構造になっており、中途半端にボールを持つだけでは勝率が上がらないことがわかる。</p></li>
 </ul>
 </section>
-<section id="グラフ②ボール支配率とゴール期待値xgの関係" class="level2" data-number="6.4">
-<h2 data-number="6.4" class="anchored" data-anchor-id="グラフ②ボール支配率とゴール期待値xgの関係"><span class="header-section-number">6.4</span> グラフ②：「ボール支配率とゴール期待値（xG）の関係</h2>
+<section id="グラフ②ボール支配率とゴール期待値xgの関係" class="level3">
+<h3 class="anchored" data-anchor-id="グラフ②ボール支配率とゴール期待値xgの関係">グラフ②：「ボール支配率とゴール期待値（xG）の関係</h3>
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># グラフ②：「ボール支配率とゴール期待値（xG）の関係</span></span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>p2 <span class="ot">&lt;-</span> team_matches <span class="sc">%&gt;%</span> </span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(result <span class="sc">!=</span> <span class="st">"Draw"</span>) <span class="sc">%&gt;%</span> </span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(<span class="at">x =</span> possession, <span class="at">y =</span> xg, <span class="at">color =</span> result)) <span class="sc">+</span></span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.35</span>, <span class="at">size =</span> <span class="dv">2</span>) <span class="sc">+</span></span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_smooth</span>(<span class="at">method =</span> <span class="st">"lm"</span>, <span class="at">se =</span> <span class="cn">FALSE</span>, <span class="at">linewidth =</span> <span class="fl">1.2</span>) <span class="sc">+</span></span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_color_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="st">"Win"</span> <span class="ot">=</span> <span class="st">"#0072B2"</span>, <span class="st">"Loss"</span> <span class="ot">=</span> <span class="st">"#D55E00"</span>), <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"勝利 (Win)"</span>, <span class="st">"敗北 (Loss)"</span>)) <span class="sc">+</span></span>
-<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"ボール支配率とゴール期待値（xG）の関係（勝敗別）"</span>,</span>
-<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"同じ支配率でも、勝利チームと敗北チームでxG（決定機の質）に明確な差があるか"</span>,</span>
-<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"ボール支配率 (%)"</span>,</span>
-<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"ゴール期待値 (xG)"</span>,</span>
-<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">color =</span> <span class="st">"試合結果"</span></span>
-<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
-<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">13</span>)</span>
-<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(p2)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># グラフ②：「ボール支配率とゴール期待値（xG）の関係</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>p2 <span class="ot">&lt;-</span> team_matches <span class="sc">%&gt;%</span> </span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(result <span class="sc">!=</span> <span class="st">"Draw"</span>) <span class="sc">%&gt;%</span> </span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(<span class="at">x =</span> possession, <span class="at">y =</span> xg, <span class="at">color =</span> result)) <span class="sc">+</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.35</span>, <span class="at">size =</span> <span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_smooth</span>(<span class="at">method =</span> <span class="st">"lm"</span>, <span class="at">se =</span> <span class="cn">FALSE</span>, <span class="at">linewidth =</span> <span class="fl">1.2</span>) <span class="sc">+</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_color_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="st">"Win"</span> <span class="ot">=</span> <span class="st">"#0072B2"</span>, <span class="st">"Loss"</span> <span class="ot">=</span> <span class="st">"#D55E00"</span>), <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"勝利 (Win)"</span>, <span class="st">"敗北 (Loss)"</span>)) <span class="sc">+</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"ボール支配率とゴール期待値（xG）の関係（勝敗別）"</span>,</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"同じ支配率でも、勝利チームと敗北チームでxG（決定機の質）に明確な差があるか"</span>,</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"ボール支配率 (%)"</span>,</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"ゴール期待値 (xG)"</span>,</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">color =</span> <span class="st">"試合結果"</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">13</span>)</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(p2)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div>
@@ -5901,28 +5832,28 @@ $ xg_per_shot      &lt;dbl&gt; 0.09285714, 0.06363636, 0.11250000, 0.16923077, 0
 <li><p>特に右下の領域（支配率65%〜78%なのにゴール期待率が1.5未満のオレンジ色の点）は、「ボールは支配しているが、相手の守備ブロックを崩せず決定機を作れていない（＝持たされている）試合」の典型例になっている。</p></li>
 </ul>
 </section>
-<section id="高ポゼッション基準の感度分析50-55-60" class="level2" data-number="6.5">
-<h2 data-number="6.5" class="anchored" data-anchor-id="高ポゼッション基準の感度分析50-55-60"><span class="header-section-number">6.5</span> 高ポゼッション基準の感度分析（50% / 55% / 60%）</h2>
+<section id="高ポゼッション基準の感度分析50-55-60" class="level3">
+<h3 class="anchored" data-anchor-id="高ポゼッション基準の感度分析50-55-60">高ポゼッション基準の感度分析（50% / 55% / 60%）</h3>
 <div class="cell">
 <details class="code-fold">
 <summary>コード</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co">#高ポゼッション基準の感度分析（50% / 55% / 60%）</span></span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>win_loss_data <span class="ot">&lt;-</span> team_matches <span class="sc">%&gt;%</span> <span class="fu">filter</span>(result <span class="sc">!=</span> <span class="st">"Draw"</span>)</span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>sensitivity_poss <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(<span class="fu">c</span>(<span class="dv">50</span>, <span class="dv">55</span>, <span class="dv">60</span>), <span class="cf">function</span>(cutoff) {</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>  sub_df <span class="ot">&lt;-</span> win_loss_data <span class="sc">%&gt;%</span> <span class="fu">filter</span>(possession <span class="sc">&gt;=</span> cutoff)</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(</span>
-<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    支配率基準_以上 <span class="ot">=</span> <span class="fu">paste0</span>(cutoff, <span class="st">"%以上"</span>),</span>
-<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    該当試合数 <span class="ot">=</span> <span class="fu">nrow</span>(sub_df),</span>
-<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    全体比<span class="at">_percent =</span> <span class="fu">round</span>(<span class="fu">nrow</span>(sub_df) <span class="sc">/</span> <span class="fu">nrow</span>(win_loss_data) <span class="sc">*</span> <span class="dv">100</span>, <span class="dv">1</span>),</span>
-<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    勝利数 <span class="ot">=</span> <span class="fu">sum</span>(sub_df<span class="sc">$</span>result <span class="sc">==</span> <span class="st">"Win"</span>),</span>
-<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    敗北数 <span class="ot">=</span> <span class="fu">sum</span>(sub_df<span class="sc">$</span>result <span class="sc">==</span> <span class="st">"Loss"</span>),</span>
-<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    勝率<span class="at">_percent =</span> <span class="fu">round</span>(<span class="fu">mean</span>(sub_df<span class="sc">$</span>result <span class="sc">==</span> <span class="st">"Win"</span>) <span class="sc">*</span> <span class="dv">100</span>, <span class="dv">1</span>)</span>
-<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(sensitivity_poss, <span class="at">caption =</span> <span class="st">"高ポゼッション基準の感度分析（50% / 55% / 60%）"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co">#高ポゼッション基準の感度分析（50% / 55% / 60%）</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>win_loss_data <span class="ot">&lt;-</span> team_matches <span class="sc">%&gt;%</span> <span class="fu">filter</span>(result <span class="sc">!=</span> <span class="st">"Draw"</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>sensitivity_poss <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(<span class="fu">c</span>(<span class="dv">50</span>, <span class="dv">55</span>, <span class="dv">60</span>), <span class="cf">function</span>(cutoff) {</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>  sub_df <span class="ot">&lt;-</span> win_loss_data <span class="sc">%&gt;%</span> <span class="fu">filter</span>(possession <span class="sc">&gt;=</span> cutoff)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    支配率基準_以上 <span class="ot">=</span> <span class="fu">paste0</span>(cutoff, <span class="st">"%以上"</span>),</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    該当試合数 <span class="ot">=</span> <span class="fu">nrow</span>(sub_df),</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    全体比<span class="at">_percent =</span> <span class="fu">round</span>(<span class="fu">nrow</span>(sub_df) <span class="sc">/</span> <span class="fu">nrow</span>(win_loss_data) <span class="sc">*</span> <span class="dv">100</span>, <span class="dv">1</span>),</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    勝利数 <span class="ot">=</span> <span class="fu">sum</span>(sub_df<span class="sc">$</span>result <span class="sc">==</span> <span class="st">"Win"</span>),</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    敗北数 <span class="ot">=</span> <span class="fu">sum</span>(sub_df<span class="sc">$</span>result <span class="sc">==</span> <span class="st">"Loss"</span>),</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    勝率<span class="at">_percent =</span> <span class="fu">round</span>(<span class="fu">mean</span>(sub_df<span class="sc">$</span>result <span class="sc">==</span> <span class="st">"Win"</span>) <span class="sc">*</span> <span class="dv">100</span>, <span class="dv">1</span>)</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(sensitivity_poss, <span class="at">caption =</span> <span class="st">"高ポゼッション基準の感度分析（50% / 55% / 60%）"</span>)</span></code></pre></div><button title="コピー" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
