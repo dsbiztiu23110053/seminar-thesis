@@ -1,4 +1,10 @@
-基礎分析
+---
+title: "データ"
+execute:
+  echo: true
+  warning: false
+  message: false
+---
 
 ```{r}
 library(tidyverse)
